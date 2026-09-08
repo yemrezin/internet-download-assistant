@@ -114,5 +114,13 @@ class PlayerLocator {
   }
 }
 
-// Attach to window for content script usage
-window.PlayerLocator = PlayerLocator;
+// Attach to window and module exports
+if (typeof window !== 'undefined') {
+  window.PlayerLocator = PlayerLocator;
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.PlayerLocator = PlayerLocator;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { PlayerLocator };
+}

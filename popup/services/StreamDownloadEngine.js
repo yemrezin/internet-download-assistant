@@ -111,7 +111,13 @@ class StreamDownloadEngine {
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
-      if (line && !line.startsWith('#')) {
+      // Support fragmented MP4 (fMP4 / CMAF) initialization segment
+      if (line.startsWith('#EXT-X-MAP:')) {
+        const uriMatch = line.match(/URI="([^"]+)"/i);
+        if (uriMatch) {
+          segments.push(StreamDownloadEngine.resolveUrl(uriMatch[1], mediaPlaylistUrl));
+        }
+      } else if (line && !line.startsWith('#')) {
         segments.push(StreamDownloadEngine.resolveUrl(line, mediaPlaylistUrl));
       }
     }
@@ -253,10 +259,25 @@ class StreamDownloadEngine {
           },
           (downloadId) => {
             if (chrome.runtime.lastError) {
-              const a = document.createElement('a');
-              a.href = blobUrl;
-              a.download = cleanFilename;
-              a.click();
+              const err = chrome.runtime.lastError.message;
+              console.warn('StreamDownloadEngine: chrome.downloads error:', err);
+              if (typeof document !== 'undefined' && document.body) {
+                try {
+                  const a = document.createElement('a');
+                  a.href = blobUrl;
+                  a.download = cleanFilename;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  if (onProgress) onProgress({ percent: 100, status: '✓ Hazırlandı, tarayıcı indirme geçmişine aktarıldı!' });
+                  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                  resolve({ success: true, filename: cleanFilename });
+                  return;
+                } catch {}
+              }
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+              reject(new Error(`İndirme kaydedilemedi: ${err}`));
+              return;
             }
             if (onProgress) onProgress({ percent: 100, status: '✓ Hazırlandı, tarayıcı indirme geçmişine aktarıldı!' });
             setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
@@ -293,15 +314,60 @@ class StreamDownloadEngine {
     rawTitle = rawTitle.replace(/\.(vtt|srt|txt)$/i, '');
     const cleanFilename = rawTitle.replace(/[/\\?%*:|"<>]/g, '_') + '.vtt';
 
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = cleanFilename;
-    a.click();
-
-    if (onProgress) onProgress({ percent: 100, status: '✓ Altyazı kaydedildi!' });
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-    return { success: true, filename: cleanFilename };
+    return new Promise((resolve, reject) => {
+      if (chrome.downloads && chrome.downloads.download) {
+        chrome.downloads.download(
+          {
+            url: blobUrl,
+            filename: cleanFilename,
+            saveAs: false,
+            conflictAction: 'uniquify'
+          },
+          (downloadId) => {
+            if (chrome.runtime.lastError) {
+              const err = chrome.runtime.lastError.message;
+              if (typeof document !== 'undefined' && document.body) {
+                try {
+                  const a = document.createElement('a');
+                  a.href = blobUrl;
+                  a.download = cleanFilename;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  if (onProgress) onProgress({ percent: 100, status: '✓ Altyazı kaydedildi!' });
+                  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                  resolve({ success: true, filename: cleanFilename });
+                  return;
+                } catch {}
+              }
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+              reject(new Error(`Altyazı kaydedilemedi: ${err}`));
+              return;
+            }
+            if (onProgress) onProgress({ percent: 100, status: '✓ Altyazı kaydedildi!' });
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+            resolve({ success: true, filename: cleanFilename, downloadId });
+          }
+        );
+      } else {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = cleanFilename;
+        a.click();
+        if (onProgress) onProgress({ percent: 100, status: '✓ Altyazı kaydedildi!' });
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        resolve({ success: true, filename: cleanFilename });
+      }
+    });
   }
 }
 
-window.StreamDownloadEngine = StreamDownloadEngine;
+if (typeof window !== 'undefined') {
+  window.StreamDownloadEngine = StreamDownloadEngine;
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.StreamDownloadEngine = StreamDownloadEngine;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { StreamDownloadEngine };
+}

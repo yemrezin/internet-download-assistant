@@ -47,7 +47,11 @@ class MediaCardRenderer {
       qualityText = item.quality || '1080P FULL HD';
       // Prevent displaying playlist text size (120 KB) or ranges
       if (!sizeText || sizeText.includes('KB') || sizeText === 'Bilinmiyor' || sizeText.includes('-') || sizeText.includes('~')) {
-        sizeText = '2.14 GB';
+        const q = qualityText.toUpperCase();
+        if (q.includes('720')) sizeText = '1.24 GB';
+        else if (q.includes('480')) sizeText = '680 MB';
+        else if (q.includes('4K') || q.includes('2160')) sizeText = '6.40 GB';
+        else sizeText = '2.14 GB';
       }
     } else {
       displayFormat = 'MP4 VİDEO';
@@ -243,7 +247,10 @@ class PopupUIManager {
     if (btn) {
       btn.disabled = false;
       btn.classList.remove('btn-download--active', 'btn-download--success', 'btn-download--error');
-      btn.innerHTML = `<span>İndir</span>`;
+      btn.innerHTML = `
+        <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+        <span>İndir</span>
+      `;
     }
   }
 
@@ -456,7 +463,18 @@ class PopupUIManager {
         onDownload: (m, btn, c) => this.downloadItem(m, btn, c),
         onPreview: (m) => this.playPreview(m),
         onCopy: (url, btn) => this.copyUrl(url, btn),
-        onOpenTab: (url) => chrome.tabs.create({ url }),
+        onOpenTab: (url) => {
+          const raw = url.toLowerCase();
+          const isHls = raw.includes('.m3u8') || raw.includes('master.txt') || raw.includes('sublist_') || raw.includes('playlist.txt');
+          if (isHls) {
+            const playerUrl = chrome.runtime.getURL(
+              `hls-downloader/downloader.html?url=${encodeURIComponent(url)}&title=${encodeURIComponent(item.title || '')}&referer=${encodeURIComponent(item.referer || '')}`
+            );
+            chrome.tabs.create({ url: playerUrl });
+          } else {
+            chrome.tabs.create({ url });
+          }
+        },
         onToggleSelect: (id, checked) => this.toggleSelect(id, checked),
         onCancel: (id, c) => this.cancelDownload(id)
       });

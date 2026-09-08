@@ -24,9 +24,20 @@ export class DownloadService {
     const tabMedia = await this.storageService.getTabMedia(tabId);
     if (!tabMedia || tabMedia.length === 0) return null;
 
-    // Prefer video streams (M3U8 / MP4), skip subtitles and blob URLs
-    const bestStream = tabMedia.find((m) => !MediaClassifier.isBlobUrl(m.url) && !m.isSubtitle);
-    return bestStream || tabMedia[0];
+    // Prefer video streams (M3U8 / MP4), skip subtitles, audio tracks, and blob URLs
+    const videoStream = tabMedia.find(
+      (m) =>
+        !MediaClassifier.isBlobUrl(m.url) &&
+        !m.isSubtitle &&
+        !m.isAudio &&
+        !MediaClassifier.isAudio(m.format, m.mimeType) &&
+        !MediaClassifier.isSubtitle(m.format, m.mimeType)
+    );
+    if (videoStream) return videoStream;
+
+    // Fallback: any non-blob, non-subtitle item
+    const fallbackStream = tabMedia.find((m) => !MediaClassifier.isBlobUrl(m.url) && !m.isSubtitle);
+    return fallbackStream || tabMedia[0];
   }
 
   /**
@@ -115,14 +126,17 @@ export class DownloadService {
             let targetUrl = '';
             if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
               targetUrl = URL.createObjectURL(blob);
-            } else {
+            } else if (blob.size < 20 * 1024 * 1024) {
               const buffer = await blob.arrayBuffer();
               const bytes = new Uint8Array(buffer);
+              const CHUNK = 0x8000;
               let binary = '';
-              for (let i = 0; i < bytes.byteLength; i++) {
-                binary += String.fromCharCode(bytes[i]);
+              for (let i = 0; i < bytes.length; i += CHUNK) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
               }
               targetUrl = `data:${blob.type || 'application/octet-stream'};base64,${btoa(binary)}`;
+            } else {
+              throw new Error(errorMsg || 'Tarayıcı doğrudan indirmeyi reddetti.');
             }
 
             chrome.downloads.download(

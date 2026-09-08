@@ -11,19 +11,25 @@ export class MediaSnifferService {
   constructor(storageService) {
     this.storageService = storageService;
     this.requestHeaderCache = new Map();
+    this.tabQueues = new Map();
   }
 
   /**
-   * Registers a detected media item for a specific tab
-   * @param {number} tabId
-   * @param {Object} item
-   */
-  /**
-   * Registers a detected media item for a specific tab
+   * Registers a detected media item for a specific tab safely via a per-tab sequential queue
    * @param {number} tabId
    * @param {Object} item
    */
   async registerMedia(tabId, item) {
+    if (!tabId || tabId < 0 || !item || !item.url) return;
+    const prevPromise = this.tabQueues.get(tabId) || Promise.resolve();
+    const currentPromise = prevPromise
+      .then(() => this._executeRegisterMedia(tabId, item))
+      .catch((err) => console.warn('MediaSnifferService: registerMedia error:', err));
+    this.tabQueues.set(tabId, currentPromise);
+    return currentPromise;
+  }
+
+  async _executeRegisterMedia(tabId, item) {
     if (!tabId || tabId < 0 || !item.url) return;
     if (item.url.startsWith('chrome://') || item.url.startsWith('chrome-extension://')) return;
 
@@ -131,10 +137,15 @@ export class MediaSnifferService {
       return;
     }
 
-    // Only collapse if this is a sublist of the exact same master stream or identical base stream
-    if (isManifest && !isSubtitle && !isAudio) {
+    // Only collapse if one is a master playlist and the other is a sublist of that exact stream
+    if (isManifest && !isSubtitle && !isAudio && (isMaster || isSub)) {
       const sameStreamIdx = currentMedia.findIndex((m) => {
         if (m.isSubtitle || m.isAudio) return false;
+        const mIsMaster = MediaClassifier.isMasterPlaylist(m.url);
+        const mIsSub = MediaClassifier.isSublist(m.url);
+        // Only consider if one is master and the other is a sublist
+        if (!((isMaster && mIsSub) || (isSub && mIsMaster))) return false;
+
         try {
           const u1 = new URL(m.url);
           const u2 = new URL(item.url);
@@ -143,7 +154,7 @@ export class MediaSnifferService {
           const p2 = u2.pathname.substring(0, u2.pathname.lastIndexOf('/'));
           return u1.host === u2.host && p1 === p2;
         } catch {
-          return m.url === item.url;
+          return false;
         }
       });
 
@@ -212,9 +223,18 @@ export class MediaSnifferService {
             }
 
             if (referer || origin) {
+              let safeOrigin = origin;
+              if (!safeOrigin && referer) {
+                try {
+                  safeOrigin = new URL(referer).origin;
+                } catch {
+                  safeOrigin = referer;
+                }
+              }
+
               this.requestHeaderCache.set(details.url, {
                 referer: referer || origin,
-                origin: origin || (referer ? new URL(referer).origin : ''),
+                origin: safeOrigin || '',
                 timestamp: Date.now()
               });
 

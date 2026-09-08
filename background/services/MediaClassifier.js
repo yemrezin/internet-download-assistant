@@ -39,6 +39,14 @@ export class MediaClassifier {
     // DASH detection
     if (mime.includes('dash+xml') || cleanUrl.endsWith('.mpd') || url.includes('/dash/')) return 'MPD';
 
+    // Audio formats (checked before generic video to correctly catch audio/mp4)
+    if (mime.includes('audio/mpeg') || cleanUrl.endsWith('.mp3')) return 'MP3';
+    if (mime.includes('audio/aac') || cleanUrl.endsWith('.aac')) return 'AAC';
+    if (mime.includes('audio/mp4') || cleanUrl.endsWith('.m4a')) return 'M4A';
+    if (mime.includes('audio/ogg') || cleanUrl.endsWith('.ogg')) return 'OGG';
+    if (mime.includes('audio/wav') || cleanUrl.endsWith('.wav')) return 'WAV';
+    if (mime.startsWith('audio/')) return 'SES';
+
     // Video formats
     if (mime.includes('mp4') || cleanUrl.endsWith('.mp4') || cleanUrl.endsWith('.m4v')) return 'MP4';
     if (mime.includes('webm') || cleanUrl.endsWith('.webm')) return 'WEBM';
@@ -47,15 +55,28 @@ export class MediaClassifier {
     if (mime.includes('x-flv') || cleanUrl.endsWith('.flv')) return 'FLV';
     if (mime.includes('mp2t') || cleanUrl.endsWith('.ts')) return 'TS';
 
-    // Audio formats
-    if (mime.includes('audio/mpeg') || cleanUrl.endsWith('.mp3')) return 'MP3';
-    if (mime.includes('audio/aac') || cleanUrl.endsWith('.aac')) return 'AAC';
-    if (mime.includes('audio/mp4') || cleanUrl.endsWith('.m4a')) return 'M4A';
-    if (mime.includes('audio/ogg') || cleanUrl.endsWith('.ogg')) return 'OGG';
-    if (mime.includes('audio/wav') || cleanUrl.endsWith('.wav')) return 'WAV';
-    if (mime.startsWith('audio/')) return 'SES';
-
     return 'MP4';
+  }
+
+  /**
+   * Checks if an item represents an audio file
+   * @param {string} format
+   * @param {string} mimeType
+   * @returns {boolean}
+   */
+  static isAudio(format = '', mimeType = '') {
+    const f = (format || '').toUpperCase();
+    const m = (mimeType || '').toLowerCase();
+    return (
+      f === 'MP3' ||
+      f === 'AAC' ||
+      f === 'M4A' ||
+      f === 'OGG' ||
+      f === 'WAV' ||
+      f === 'SES' ||
+      f === 'AUDIO' ||
+      m.startsWith('audio/')
+    );
   }
 
   /**
@@ -216,21 +237,25 @@ export class MediaClassifier {
    * @returns {string}
    */
   static sanitizeFilename(rawTitle = '', fallbackExtension = 'mp4') {
+    const ext = fallbackExtension.startsWith('.') ? fallbackExtension : `.${fallbackExtension}`;
+
     if (!rawTitle || typeof rawTitle !== 'string') {
-      return `media_${Date.now()}.${fallbackExtension}`;
+      return `media_${Date.now()}${ext}`;
     }
 
     let clean = rawTitle.replace(/[/\\?%*:|"<>]/g, '_').trim();
     clean = clean.replace(/\s+/g, ' ');
 
-    if (clean.length > 90) {
-      clean = clean.substring(0, 90);
+    // If clean already ends with the target extension (case-insensitive), strip it temporarily
+    if (clean.toLowerCase().endsWith(ext.toLowerCase())) {
+      clean = clean.substring(0, clean.length - ext.length);
     }
 
-    if (!clean.includes('.')) {
-      clean = `${clean}.${fallbackExtension}`;
+    // Limit base filename to 80 characters
+    if (clean.length > 80) {
+      clean = clean.substring(0, 80).trim();
     }
 
-    return clean;
+    return `${clean || 'video'}${ext}`;
   }
 }

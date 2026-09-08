@@ -14,21 +14,63 @@ class ServiceWorkerController {
     this.downloadService = new DownloadService(this.headerRuleService, this.storageService);
     this.mediaSnifferService = new MediaSnifferService(this.storageService);
     this.activeDownloadTasks = new Map();
+    this.creatingOffscreenPromise = null;
   }
 
   async ensureOffscreenDocument() {
-    if (chrome.offscreen && (await chrome.offscreen.hasDocument?.())) return;
-    try {
-      if (chrome.offscreen && chrome.offscreen.createDocument) {
-        await chrome.offscreen.createDocument({
-          url: 'offscreen/offscreen.html',
-          reasons: ['BLOBS', 'WORKERS'],
-          justification: 'Background HLS stream downloading and video assembly'
-        });
+    if (!chrome.offscreen) return;
+    if (await chrome.offscreen.hasDocument?.()) return;
+
+    if (this.creatingOffscreenPromise) {
+      await this.creatingOffscreenPromise;
+      return;
+    }
+
+    this.creatingOffscreenPromise = (async () => {
+      try {
+        if (chrome.offscreen.createDocument) {
+          await chrome.offscreen.createDocument({
+            url: 'offscreen/offscreen.html',
+            reasons: ['BLOBS', 'WORKERS'],
+            justification: 'Background HLS stream downloading and video assembly'
+          });
+        }
+      } catch (err) {
+        if (!err.message?.includes('Only a single offscreen document may be created')) {
+          console.warn('ServiceWorkerController: Failed creating offscreen document:', err);
+        }
+      } finally {
+        this.creatingOffscreenPromise = null;
       }
-    } catch (err) {
-      if (!err.message?.includes('Only a single offscreen document may be created')) {
-        console.warn('ServiceWorkerController: Failed creating offscreen document:', err);
+    })();
+
+    await this.creatingOffscreenPromise;
+  }
+
+  async waitForOffscreenReady(maxAttempts = 10, delayMs = 50) {
+    for (let i = 0; i < maxAttempts; i++) {
+      try {
+        const response = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'PING_OFFSCREEN' });
+        if (response && response.success) return true;
+      } catch {}
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+    return false;
+  }
+
+  async syncBadgeState() {
+    if (this.activeDownloadTasks.size > 0) {
+      const lastTask = Array.from(this.activeDownloadTasks.values()).pop();
+      chrome.action.setBadgeText({ text: `${lastTask.percent || 0}%` });
+      chrome.action.setBadgeBackgroundColor({ color: '#0284c7' });
+    } else {
+      await this.headerRuleService.clearRules();
+      const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+      if (activeTab && activeTab.id) {
+        const media = await this.storageService.getTabMedia(activeTab.id);
+        await this.storageService.updateBadge(activeTab.id, media.length);
+      } else {
+        chrome.action.setBadgeText({ text: '' });
       }
     }
   }
@@ -82,6 +124,7 @@ class ServiceWorkerController {
           switch (message.type) {
             case 'START_STREAM_DOWNLOAD': {
               await this.ensureOffscreenDocument();
+              await this.waitForOffscreenReady();
               const item = message.item;
               const taskId = item.id || `task_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
 
@@ -122,21 +165,14 @@ class ServiceWorkerController {
                 })
                 .catch(() => {});
 
-              if (this.activeDownloadTasks.size === 0) {
-                chrome.action.setBadgeText({ text: '' });
-                await this.headerRuleService.clearRules();
-              }
-
+              await this.syncBadgeState();
               sendResponse({ success: true, taskId });
               break;
             }
 
             case 'DOWNLOAD_TASK_CANCELLED': {
               this.activeDownloadTasks.delete(message.taskId);
-              if (this.activeDownloadTasks.size === 0) {
-                chrome.action.setBadgeText({ text: '' });
-                await this.headerRuleService.clearRules();
-              }
+              await this.syncBadgeState();
               break;
             }
 
@@ -166,17 +202,8 @@ class ServiceWorkerController {
 
               setTimeout(async () => {
                 this.activeDownloadTasks.delete(message.taskId);
-                if (this.activeDownloadTasks.size === 0) {
-                  await this.headerRuleService.clearRules();
-                  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
-                  if (activeTab && activeTab.id) {
-                    const media = await this.storageService.getTabMedia(activeTab.id);
-                    await this.storageService.updateBadge(activeTab.id, media.length);
-                  } else {
-                    chrome.action.setBadgeText({ text: '' });
-                  }
-                }
-              }, 5000);
+                await this.syncBadgeState();
+              }, 4000);
               break;
             }
 
@@ -190,11 +217,8 @@ class ServiceWorkerController {
               chrome.action.setBadgeBackgroundColor({ color: '#ef4444' });
               setTimeout(async () => {
                 this.activeDownloadTasks.delete(message.taskId);
-                if (this.activeDownloadTasks.size === 0) {
-                  await this.headerRuleService.clearRules();
-                }
-                chrome.action.setBadgeText({ text: '' });
-              }, 6000);
+                await this.syncBadgeState();
+              }, 5000);
               break;
             }
 
