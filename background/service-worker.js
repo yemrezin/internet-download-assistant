@@ -154,13 +154,51 @@ class ServiceWorkerController {
               const nextState = message.enabled !== undefined ? !!message.enabled : !settings.extensionEnabled;
               await this.storageService.setExtensionEnabled(nextState);
               await this.syncBadgeState();
+
+              try {
+                const tabs = await chrome.tabs.query({});
+                for (const t of tabs) {
+                  if (t.id && t.url && !t.url.startsWith('chrome')) {
+                    chrome.tabs.sendMessage(t.id, {
+                      type: 'EXTENSION_STATE_CHANGED',
+                      enabled: nextState
+                    }).catch(() => {});
+                  }
+                }
+              } catch {}
+
+              sendResponse({ success: true, enabled: nextState });
+              break;
+            }
+
+            case 'TOGGLE_FLOATING_BUTTON': {
+              const settings = await this.storageService.getSettings();
+              const nextState = message.enabled !== undefined ? !!message.enabled : !settings.enableFloatingButton;
+              await chrome.storage.local.set({ enableFloatingButton: nextState });
+
+              try {
+                const tabs = await chrome.tabs.query({});
+                for (const t of tabs) {
+                  if (t.id && t.url && !t.url.startsWith('chrome')) {
+                    chrome.tabs.sendMessage(t.id, {
+                      type: 'FLOATING_BUTTON_STATE_CHANGED',
+                      enabled: nextState
+                    }).catch(() => {});
+                  }
+                }
+              } catch {}
+
               sendResponse({ success: true, enabled: nextState });
               break;
             }
 
             case 'GET_EXTENSION_STATUS': {
               const settings = await this.storageService.getSettings();
-              sendResponse({ success: true, enabled: settings.extensionEnabled !== false });
+              sendResponse({
+                success: true,
+                enabled: settings.extensionEnabled !== false,
+                enableFloatingButton: settings.enableFloatingButton !== false
+              });
               break;
             }
 

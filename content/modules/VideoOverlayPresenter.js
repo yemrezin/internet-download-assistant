@@ -12,26 +12,42 @@ class VideoOverlayPresenter {
   }
 
   loadSettings() {
+    const updateState = (res) => {
+      const prevEnabled = this.isEnabled;
+      this.isEnabled = res.extensionEnabled !== false && res.enableFloatingButton !== false;
+      if (!this.isEnabled) {
+        document.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
+      } else if (!prevEnabled && this.isEnabled) {
+        this.trackedVideos = new WeakMap();
+        document.querySelectorAll('video').forEach((v) => this.attach(v));
+      }
+    };
+
     try {
       if (!chrome.storage?.local) return;
       chrome.storage.local.get({ extensionEnabled: true, enableFloatingButton: true }, (res) => {
         if (chrome.runtime?.lastError) return;
-        this.isEnabled = res.extensionEnabled !== false && res.enableFloatingButton !== false;
-        if (!this.isEnabled) {
-          document.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
-        }
+        updateState(res);
       });
 
       chrome.storage.onChanged.addListener((changes) => {
         if (changes.extensionEnabled !== undefined || changes.enableFloatingButton !== undefined) {
           chrome.storage.local.get({ extensionEnabled: true, enableFloatingButton: true }, (res) => {
-            this.isEnabled = res.extensionEnabled !== false && res.enableFloatingButton !== false;
-            if (!this.isEnabled) {
-              document.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
-            }
+            if (chrome.runtime?.lastError) return;
+            updateState(res);
           });
         }
       });
+
+      if (chrome.runtime?.onMessage) {
+        chrome.runtime.onMessage.addListener((message) => {
+          if (message.type === 'EXTENSION_STATE_CHANGED' || message.type === 'FLOATING_BUTTON_STATE_CHANGED') {
+            chrome.storage.local.get({ extensionEnabled: true, enableFloatingButton: true }, (res) => {
+              updateState(res);
+            });
+          }
+        });
+      }
     } catch {}
   }
 
@@ -137,9 +153,27 @@ class VideoOverlayPresenter {
 
     // Close button interaction
     const dismissBtn = container.querySelector('.vda-player-widget__dismiss-btn');
-    dismissBtn.addEventListener('click', (e) => {
+    dismissBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      container.remove();
+      e.preventDefault();
+
+      // Immediately remove all floating widgets from the page
+      document.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
+      this.isEnabled = false;
+
+      // Persist setting so it does not appear again across playlist videos or page reloads
+      try {
+        await chrome.storage.local.set({ enableFloatingButton: false });
+      } catch {}
+
+      try {
+        chrome.runtime.sendMessage({
+          type: 'TOGGLE_FLOATING_BUTTON',
+          enabled: false
+        }).catch(() => {});
+      } catch {}
+
+      this.showToast('Videolardaki indirme butonu kapatıldı. Menüden veya ayarlardan dilediğiniz zaman tekrar açabilirsiniz.');
     });
 
     // Download action interaction

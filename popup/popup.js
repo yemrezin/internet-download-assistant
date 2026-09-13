@@ -150,6 +150,7 @@ class PopupUIManager {
     this.disabledStateEl = document.getElementById('disabledState');
     this.btnEnableFromState = document.getElementById('btnEnableFromState');
     this.btnTogglePower = document.getElementById('btnTogglePower');
+    this.btnToggleFloating = document.getElementById('btnToggleFloating');
     this.tabIndicator = document.getElementById('tabIndicator');
     this.mediaCountEl = document.getElementById('mediaCount');
     this.tabDomainEl = document.getElementById('tabDomain');
@@ -170,6 +171,7 @@ class PopupUIManager {
     this.mediaItems = [];
     this.selectedIds = new Set();
     this.extensionEnabled = true;
+    this.enableFloatingButton = true;
   }
 
   async initialize() {
@@ -188,14 +190,20 @@ class PopupUIManager {
       const res = await chrome.runtime.sendMessage({ type: 'GET_EXTENSION_STATUS' });
       if (res && res.success) {
         this.extensionEnabled = res.enabled !== false;
+        this.enableFloatingButton = res.enableFloatingButton !== false;
       }
     } catch {
       try {
-        const stored = await chrome.storage.local.get({ extensionEnabled: true });
+        const stored = await chrome.storage.local.get({
+          extensionEnabled: true,
+          enableFloatingButton: true
+        });
         this.extensionEnabled = stored.extensionEnabled !== false;
+        this.enableFloatingButton = stored.enableFloatingButton !== false;
       } catch {}
     }
     this.updatePowerUI();
+    this.updateFloatingUI();
   }
 
   async togglePower(forceState) {
@@ -215,6 +223,36 @@ class PopupUIManager {
     this.updatePowerUI();
     if (this.extensionEnabled) {
       await this.rescan();
+    }
+  }
+
+  async toggleFloating(forceState) {
+    const nextState = forceState !== undefined ? !!forceState : !this.enableFloatingButton;
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: 'TOGGLE_FLOATING_BUTTON',
+        enabled: nextState
+      });
+      this.enableFloatingButton = res && res.success ? res.enabled : nextState;
+    } catch {
+      try {
+        await chrome.storage.local.set({ enableFloatingButton: nextState });
+        this.enableFloatingButton = nextState;
+      } catch {}
+    }
+    this.updateFloatingUI();
+  }
+
+  updateFloatingUI() {
+    if (!this.btnToggleFloating) return;
+    if (this.enableFloatingButton) {
+      this.btnToggleFloating.classList.add('floating-btn--active');
+      this.btnToggleFloating.classList.remove('floating-btn--off');
+      this.btnToggleFloating.setAttribute('title', 'Videolardaki Yüzen Butonu Kapat');
+    } else {
+      this.btnToggleFloating.classList.remove('floating-btn--active');
+      this.btnToggleFloating.classList.add('floating-btn--off');
+      this.btnToggleFloating.setAttribute('title', 'Videolardaki Yüzen Butonu Aç');
     }
   }
 
@@ -302,6 +340,9 @@ class PopupUIManager {
     if (this.btnTogglePower) {
       this.btnTogglePower.addEventListener('click', () => this.togglePower());
     }
+    if (this.btnToggleFloating) {
+      this.btnToggleFloating.addEventListener('click', () => this.toggleFloating());
+    }
     if (this.btnEnableFromState) {
       this.btnEnableFromState.addEventListener('click', () => this.togglePower(true));
     }
@@ -351,6 +392,13 @@ class PopupUIManager {
             if (this.extensionEnabled) {
               this.fetchMedia();
             }
+          }
+        }
+        if (changes.enableFloatingButton !== undefined) {
+          const nextFloating = changes.enableFloatingButton.newValue !== false;
+          if (this.enableFloatingButton !== nextFloating) {
+            this.enableFloatingButton = nextFloating;
+            this.updateFloatingUI();
           }
         }
       });

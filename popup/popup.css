@@ -126,6 +126,27 @@ body {
   color: #f87171;
 }
 
+/* Floating Widget Quick Toggle */
+.floating-btn--active {
+  color: var(--accent-cyan);
+}
+
+.floating-btn--active:hover {
+  background: rgba(2, 132, 199, 0.15);
+  color: #38bdf8;
+}
+
+.floating-btn--off {
+  color: #64748b;
+  opacity: 0.55;
+}
+
+.floating-btn--off:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  opacity: 0.85;
+}
+
 /* Current Tab Info */
 .current-tab-info {
   display: flex;
