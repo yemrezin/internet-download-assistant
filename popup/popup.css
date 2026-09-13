@@ -107,6 +107,25 @@ body {
   fill: currentColor;
 }
 
+/* Power Toggle Button */
+.power-btn--active {
+  color: #10b981;
+}
+
+.power-btn--active:hover {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+.power-btn--off {
+  color: #ef4444;
+}
+
+.power-btn--off:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
 /* Current Tab Info */
 .current-tab-info {
   display: flex;
@@ -126,6 +145,12 @@ body {
   background: var(--accent-cyan);
   box-shadow: 0 0 6px rgba(2, 132, 199, 0.6);
   flex-shrink: 0;
+  transition: all 0.2s;
+}
+
+.tab-indicator--off {
+  background: #64748b;
+  box-shadow: none;
 }
 
 .tab-domain {
@@ -194,6 +219,72 @@ body {
 }
 .media-list-container::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.25);
+}
+
+/* Disabled State */
+.disabled-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 16px;
+  color: var(--text-muted);
+}
+
+.disabled-icon svg {
+  width: 52px;
+  height: 52px;
+  fill: #ef4444;
+  margin-bottom: 16px;
+  opacity: 0.9;
+  filter: drop-shadow(0 2px 10px rgba(239, 68, 68, 0.3));
+}
+
+.disabled-state h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+
+.disabled-state p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 22px;
+  max-width: 290px;
+}
+
+.btn-enable-app {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
+  transition: all 0.2s;
+}
+
+.btn-enable-app:hover {
+  background: linear-gradient(135deg, #059669, #047857);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.5);
+  transform: translateY(-1px);
+}
+
+.btn-enable-app:active {
+  transform: translateY(0);
+}
+
+.btn-enable-app svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
 }
 
 /* Empty State */

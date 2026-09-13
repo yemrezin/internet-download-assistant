@@ -12,18 +12,27 @@ class VideoOverlayPresenter {
   }
 
   loadSettings() {
-    chrome.storage.local.get({ enableFloatingButton: true }, (res) => {
-      this.isEnabled = res.enableFloatingButton;
-    });
-
-    chrome.storage.onChanged.addListener((changes) => {
-      if (changes.enableFloatingButton) {
-        this.isEnabled = changes.enableFloatingButton.newValue;
+    try {
+      if (!chrome.storage?.local) return;
+      chrome.storage.local.get({ extensionEnabled: true, enableFloatingButton: true }, (res) => {
+        if (chrome.runtime?.lastError) return;
+        this.isEnabled = res.extensionEnabled !== false && res.enableFloatingButton !== false;
         if (!this.isEnabled) {
           document.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
         }
-      }
-    });
+      });
+
+      chrome.storage.onChanged.addListener((changes) => {
+        if (changes.extensionEnabled !== undefined || changes.enableFloatingButton !== undefined) {
+          chrome.storage.local.get({ extensionEnabled: true, enableFloatingButton: true }, (res) => {
+            this.isEnabled = res.extensionEnabled !== false && res.enableFloatingButton !== false;
+            if (!this.isEnabled) {
+              document.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
+            }
+          });
+        }
+      });
+    } catch {}
   }
 
   static getResolutionBadge(video) {

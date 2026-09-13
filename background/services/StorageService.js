@@ -49,6 +49,13 @@ export class StorageService {
    */
   async updateBadge(tabId, count) {
     try {
+      const settings = await this.getSettings();
+      if (settings.extensionEnabled === false) {
+        await chrome.action.setBadgeText({ text: 'OFF', tabId });
+        await chrome.action.setBadgeBackgroundColor({ color: '#64748b', tabId });
+        return;
+      }
+
       if (count > 0) {
         await chrome.action.setBadgeText({ text: String(count), tabId });
         await chrome.action.setBadgeBackgroundColor({ color: '#0284c7', tabId });
@@ -66,9 +73,18 @@ export class StorageService {
    */
   async getSettings() {
     return await chrome.storage.local.get({
+      extensionEnabled: true,
       enableFloatingButton: true,
       minFileSize: '153600',
       namingPattern: 'title'
     });
+  }
+
+  /**
+   * Updates global extension enabled state
+   * @param {boolean} enabled
+   */
+  async setExtensionEnabled(enabled) {
+    await chrome.storage.local.set({ extensionEnabled: !!enabled });
   }
 }

@@ -87,3 +87,24 @@ test('MediaSnifferService handles concurrent registrations without dropping item
   const media = await storage.getTabMedia(3);
   assert.equal(media.length, 4, `Expected 4 items from concurrent registration, got ${media.length}`);
 });
+
+test('MediaSnifferService bypasses media registration when extension is disabled', async () => {
+  setupChromeMock();
+  const storage = new StorageService();
+  const sniffer = new MediaSnifferService(storage);
+
+  chrome.tabs.tabsMap.set(4, { id: 4, title: 'Disabled Page', url: 'https://example.com/video' });
+
+  // Disable extension
+  sniffer.extensionEnabled = false;
+
+  await sniffer.registerMedia(4, {
+    url: 'https://cdn.example.com/movie.mp4',
+    format: 'MP4',
+    size: 50000000
+  });
+
+  const media = await storage.getTabMedia(4);
+  assert.equal(media.length, 0, 'Should not register any media when extension is disabled');
+});
+

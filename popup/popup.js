@@ -147,6 +147,10 @@ class PopupUIManager {
   constructor() {
     this.mediaListEl = document.getElementById('mediaList');
     this.emptyStateEl = document.getElementById('emptyState');
+    this.disabledStateEl = document.getElementById('disabledState');
+    this.btnEnableFromState = document.getElementById('btnEnableFromState');
+    this.btnTogglePower = document.getElementById('btnTogglePower');
+    this.tabIndicator = document.getElementById('tabIndicator');
     this.mediaCountEl = document.getElementById('mediaCount');
     this.tabDomainEl = document.getElementById('tabDomain');
     this.btnRescan = document.getElementById('btnRescan');
@@ -165,14 +169,115 @@ class PopupUIManager {
     this.currentTab = null;
     this.mediaItems = [];
     this.selectedIds = new Set();
+    this.extensionEnabled = true;
   }
 
   async initialize() {
     await this.resolveActiveTab();
+    await this.loadExtensionStatus();
     this.bindEvents();
     this.bindRuntimeMessages();
-    await this.fetchMedia();
-    await this.restoreActiveDownloads();
+    if (this.extensionEnabled) {
+      await this.fetchMedia();
+      await this.restoreActiveDownloads();
+    }
+  }
+
+  async loadExtensionStatus() {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'GET_EXTENSION_STATUS' });
+      if (res && res.success) {
+        this.extensionEnabled = res.enabled !== false;
+      }
+    } catch {
+      try {
+        const stored = await chrome.storage.local.get({ extensionEnabled: true });
+        this.extensionEnabled = stored.extensionEnabled !== false;
+      } catch {}
+    }
+    this.updatePowerUI();
+  }
+
+  async togglePower(forceState) {
+    const nextState = forceState !== undefined ? !!forceState : !this.extensionEnabled;
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: 'TOGGLE_EXTENSION_ENABLED',
+        enabled: nextState
+      });
+      this.extensionEnabled = res && res.success ? res.enabled : nextState;
+    } catch {
+      try {
+        await chrome.storage.local.set({ extensionEnabled: nextState });
+        this.extensionEnabled = nextState;
+      } catch {}
+    }
+    this.updatePowerUI();
+    if (this.extensionEnabled) {
+      await this.rescan();
+    }
+  }
+
+  updatePowerUI() {
+    if (this.extensionEnabled) {
+      if (this.btnTogglePower) {
+        this.btnTogglePower.classList.add('power-btn--active');
+        this.btnTogglePower.classList.remove('power-btn--off');
+        this.btnTogglePower.setAttribute('title', 'Eklentiyi Kapat');
+      }
+      if (this.tabIndicator) {
+        this.tabIndicator.classList.remove('tab-indicator--off');
+      }
+      if (this.disabledStateEl) {
+        this.disabledStateEl.classList.add('hidden');
+      }
+      if (this.mediaListEl) {
+        this.mediaListEl.classList.remove('hidden');
+      }
+      if (this.btnRescan) {
+        this.btnRescan.disabled = false;
+        this.btnRescan.style.opacity = '1';
+        this.btnRescan.style.cursor = 'pointer';
+      }
+      this.render();
+    } else {
+      if (this.btnTogglePower) {
+        this.btnTogglePower.classList.remove('power-btn--active');
+        this.btnTogglePower.classList.add('power-btn--off');
+        this.btnTogglePower.setAttribute('title', 'Eklentiyi Aç');
+      }
+      if (this.tabIndicator) {
+        this.tabIndicator.classList.add('tab-indicator--off');
+      }
+      if (this.disabledStateEl) {
+        this.disabledStateEl.classList.remove('hidden');
+      }
+      if (this.emptyStateEl) {
+        this.emptyStateEl.classList.add('hidden');
+      }
+      if (this.mediaListEl) {
+        this.mediaListEl.classList.add('hidden');
+      }
+      if (this.btnRescan) {
+        this.btnRescan.disabled = true;
+        this.btnRescan.style.opacity = '0.4';
+        this.btnRescan.style.cursor = 'not-allowed';
+      }
+      if (this.mediaCountEl) {
+        this.mediaCountEl.textContent = 'Eklenti Devre Dışı';
+      }
+      if (this.chkSelectAll) {
+        this.chkSelectAll.disabled = true;
+        this.chkSelectAll.checked = false;
+      }
+      if (this.btnDownloadSelected) {
+        this.btnDownloadSelected.disabled = true;
+        this.btnDownloadSelected.classList.add('disabled');
+        if (this.btnDownloadSelectedText) {
+          this.btnDownloadSelectedText.textContent = 'İndirilecek Seçin';
+        }
+      }
+    }
   }
 
   async resolveActiveTab() {
@@ -194,6 +299,12 @@ class PopupUIManager {
   }
 
   bindEvents() {
+    if (this.btnTogglePower) {
+      this.btnTogglePower.addEventListener('click', () => this.togglePower());
+    }
+    if (this.btnEnableFromState) {
+      this.btnEnableFromState.addEventListener('click', () => this.togglePower(true));
+    }
     this.btnRescan.addEventListener('click', () => this.rescan());
     this.btnScanNow.addEventListener('click', () => this.rescan());
     this.btnClosePreview.addEventListener('click', () => this.closePreview());
@@ -229,6 +340,21 @@ class PopupUIManager {
         this.handleTaskCancelled(message.taskId);
       }
     });
+
+    if (chrome.storage?.onChanged) {
+      chrome.storage.onChanged.addListener((changes) => {
+        if (changes.extensionEnabled !== undefined) {
+          const next = changes.extensionEnabled.newValue !== false;
+          if (this.extensionEnabled !== next) {
+            this.extensionEnabled = next;
+            this.updatePowerUI();
+            if (this.extensionEnabled) {
+              this.fetchMedia();
+            }
+          }
+        }
+      });
+    }
   }
 
   handleTaskCancelled(taskId) {
@@ -431,6 +557,24 @@ class PopupUIManager {
   }
 
   render() {
+    if (!this.extensionEnabled) {
+      if (this.disabledStateEl) this.disabledStateEl.classList.remove('hidden');
+      if (this.emptyStateEl) this.emptyStateEl.classList.add('hidden');
+      if (this.mediaListEl) {
+        this.mediaListEl.innerHTML = '';
+        this.mediaListEl.classList.add('hidden');
+      }
+      if (this.mediaCountEl) this.mediaCountEl.textContent = 'Eklenti Devre Dışı';
+      if (this.chkSelectAll) this.chkSelectAll.disabled = true;
+      if (this.btnDownloadSelected) {
+        this.btnDownloadSelected.disabled = true;
+        this.btnDownloadSelected.classList.add('disabled');
+      }
+      return;
+    }
+
+    if (this.disabledStateEl) this.disabledStateEl.classList.add('hidden');
+    if (this.mediaListEl) this.mediaListEl.classList.remove('hidden');
     this.mediaListEl.innerHTML = '';
 
     if (!this.mediaItems || this.mediaItems.length === 0) {
@@ -660,6 +804,7 @@ class PopupUIManager {
   }
 
   async rescan() {
+    if (!this.extensionEnabled) return;
     if (!this.currentTab || !this.currentTab.id) return;
     this.btnRescan.style.transform = 'rotate(180deg)';
     setTimeout(() => {

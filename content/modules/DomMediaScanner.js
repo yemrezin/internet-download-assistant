@@ -10,6 +10,20 @@ class DomMediaScanner {
   constructor(overlayPresenter) {
     this.overlayPresenter = overlayPresenter;
     this.discoveredUrls = new Set();
+    this.extensionEnabled = true;
+
+    try {
+      if (chrome.storage?.local) {
+        chrome.storage.local.get({ extensionEnabled: true }, (res) => {
+          this.extensionEnabled = res.extensionEnabled !== false;
+        });
+        chrome.storage.onChanged.addListener((changes) => {
+          if (changes.extensionEnabled !== undefined) {
+            this.extensionEnabled = changes.extensionEnabled.newValue !== false;
+          }
+        });
+      }
+    } catch {}
   }
 
   static getResolutionLabel(width, height) {
@@ -24,6 +38,7 @@ class DomMediaScanner {
   }
 
   reportMediaItem(url, element, extra = {}) {
+    if (this.extensionEnabled === false) return;
     if (!url || typeof url !== 'string') return;
     if (url.startsWith('blob:') || url.startsWith('data:') || url.startsWith('javascript:')) return;
     if (this.discoveredUrls.has(url)) return;
@@ -53,6 +68,7 @@ class DomMediaScanner {
   }
 
   inspectElement(element) {
+    if (this.extensionEnabled === false) return;
     if (!element || !element.tagName) return;
     const tag = element.tagName.toLowerCase();
     if (tag !== 'video' && tag !== 'audio') return;

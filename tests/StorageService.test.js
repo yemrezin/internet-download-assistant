@@ -38,7 +38,37 @@ test('StorageService.getSettings provides sensible defaults', async () => {
   const service = new StorageService();
 
   const settings = await service.getSettings();
+  assert.equal(settings.extensionEnabled, true);
   assert.equal(settings.enableFloatingButton, true);
   assert.equal(settings.minFileSize, '153600');
   assert.equal(settings.namingPattern, 'title');
+});
+
+test('StorageService handles extensionEnabled toggle and badge states', async () => {
+  setupChromeMock();
+  const service = new StorageService();
+
+  // Initially enabled
+  let settings = await service.getSettings();
+  assert.equal(settings.extensionEnabled, true);
+
+  // Disable extension
+  await service.setExtensionEnabled(false);
+  settings = await service.getSettings();
+  assert.equal(settings.extensionEnabled, false);
+
+  // Update badge while disabled sets 'OFF'
+  await service.updateBadge(101, 5);
+  assert.equal(chrome.action.badgeText, 'OFF');
+  assert.equal(chrome.action.badgeBgColor, '#64748b');
+
+  // Re-enable extension
+  await service.setExtensionEnabled(true);
+  settings = await service.getSettings();
+  assert.equal(settings.extensionEnabled, true);
+
+  // Update badge while enabled sets count
+  await service.updateBadge(101, 5);
+  assert.equal(chrome.action.badgeText, '5');
+  assert.equal(chrome.action.badgeBgColor, '#0284c7');
 });

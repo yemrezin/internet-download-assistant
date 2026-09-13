@@ -12,6 +12,25 @@ export class MediaSnifferService {
     this.storageService = storageService;
     this.requestHeaderCache = new Map();
     this.tabQueues = new Map();
+    this.extensionEnabled = true;
+
+    this.initSettingsListener();
+  }
+
+  initSettingsListener() {
+    if (this.storageService) {
+      this.storageService.getSettings().then((s) => {
+        this.extensionEnabled = s.extensionEnabled !== false;
+      }).catch(() => {});
+    }
+
+    if (chrome.storage?.onChanged) {
+      chrome.storage.onChanged.addListener((changes) => {
+        if (changes.extensionEnabled !== undefined) {
+          this.extensionEnabled = changes.extensionEnabled.newValue !== false;
+        }
+      });
+    }
   }
 
   /**
@@ -20,6 +39,7 @@ export class MediaSnifferService {
    * @param {Object} item
    */
   async registerMedia(tabId, item) {
+    if (!this.extensionEnabled) return;
     if (!tabId || tabId < 0 || !item || !item.url) return;
     const prevPromise = this.tabQueues.get(tabId) || Promise.resolve();
     const currentPromise = prevPromise
@@ -30,6 +50,7 @@ export class MediaSnifferService {
   }
 
   async _executeRegisterMedia(tabId, item) {
+    if (!this.extensionEnabled) return;
     if (!tabId || tabId < 0 || !item.url) return;
     if (item.url.startsWith('chrome://') || item.url.startsWith('chrome-extension://')) return;
 
@@ -205,6 +226,7 @@ export class MediaSnifferService {
       try {
         chrome.webRequest.onBeforeSendHeaders.addListener(
           (details) => {
+            if (!this.extensionEnabled) return;
             if (!details.url || details.url.startsWith('chrome') || details.tabId < 0) return;
 
             let referer = '';
@@ -255,6 +277,7 @@ export class MediaSnifferService {
     // 2. Intercept response headers to detect media resources
     chrome.webRequest.onHeadersReceived.addListener(
       (details) => {
+        if (!this.extensionEnabled) return;
         if (!details.tabId || details.tabId < 0) return;
         if (details.type === 'stylesheet' || details.type === 'font') return;
 

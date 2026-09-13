@@ -59,6 +59,14 @@ class ServiceWorkerController {
   }
 
   async syncBadgeState() {
+    const settings = await this.storageService.getSettings();
+    if (settings.extensionEnabled === false) {
+      chrome.action.setBadgeText({ text: 'OFF' });
+      chrome.action.setBadgeBackgroundColor({ color: '#64748b' });
+      await this.headerRuleService.clearRules();
+      return;
+    }
+
     if (this.activeDownloadTasks.size > 0) {
       const lastTask = Array.from(this.activeDownloadTasks.values()).pop();
       chrome.action.setBadgeText({ text: `${lastTask.percent || 0}%` });
@@ -82,14 +90,26 @@ class ServiceWorkerController {
     // Start passive network sniffing
     this.mediaSnifferService.startListening();
 
-    // Register tab event listeners
+    // Register tab and settings event listeners
     this.registerTabListeners();
 
     // Register message passing handler
     this.registerMessageHandlers();
+
+    // Sync initial badge state based on extension enabled setting
+    this.syncBadgeState();
   }
 
   registerTabListeners() {
+    // Watch for extension enabled setting changes
+    if (chrome.storage?.onChanged) {
+      chrome.storage.onChanged.addListener(async (changes) => {
+        if (changes.extensionEnabled !== undefined) {
+          await this.syncBadgeState();
+        }
+      });
+    }
+
     // Reset tab media on navigation start (active downloads are decoupled and persist)
     chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
       if (changeInfo.status === 'loading' && changeInfo.url) {
@@ -104,6 +124,13 @@ class ServiceWorkerController {
 
     // Refresh action badge on tab switch
     chrome.tabs.onActivated.addListener(async (activeInfo) => {
+      const settings = await this.storageService.getSettings();
+      if (settings.extensionEnabled === false) {
+        chrome.action.setBadgeText({ text: 'OFF', tabId: activeInfo.tabId });
+        chrome.action.setBadgeBackgroundColor({ color: '#64748b', tabId: activeInfo.tabId });
+        return;
+      }
+
       if (this.activeDownloadTasks.size > 0) {
         const lastTask = Array.from(this.activeDownloadTasks.values()).pop();
         chrome.action.setBadgeText({ text: `${lastTask.percent || 0}%` });
@@ -122,6 +149,21 @@ class ServiceWorkerController {
           const tabId = sender.tab ? sender.tab.id : message.tabId;
 
           switch (message.type) {
+            case 'TOGGLE_EXTENSION_ENABLED': {
+              const settings = await this.storageService.getSettings();
+              const nextState = message.enabled !== undefined ? !!message.enabled : !settings.extensionEnabled;
+              await this.storageService.setExtensionEnabled(nextState);
+              await this.syncBadgeState();
+              sendResponse({ success: true, enabled: nextState });
+              break;
+            }
+
+            case 'GET_EXTENSION_STATUS': {
+              const settings = await this.storageService.getSettings();
+              sendResponse({ success: true, enabled: settings.extensionEnabled !== false });
+              break;
+            }
+
             case 'START_STREAM_DOWNLOAD': {
               await this.ensureOffscreenDocument();
               await this.waitForOffscreenReady();
