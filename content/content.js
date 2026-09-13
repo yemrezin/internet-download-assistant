@@ -9,12 +9,23 @@
   // Start observing and scanning DOM
   mediaScanner.startObserving();
 
-  // Listen for manual trigger from popup
+  // Listen for messages from popup and service worker
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'SCAN_PAGE_MEDIA') {
       mediaScanner.scanAll();
       sendResponse({ success: true, count: mediaScanner.discoveredUrls.size });
+      return true;
+    } else if (message.type === 'EXTENSION_STATE_CHANGED') {
+      const enabled = message.enabled !== false;
+      mediaScanner.extensionEnabled = enabled;
+      overlayPresenter.setExtensionEnabled(enabled);
+      sendResponse({ success: true });
+      return true;
+    } else if (message.type === 'FLOATING_BUTTON_STATE_CHANGED') {
+      const enabled = message.enabled !== false;
+      overlayPresenter.setFloatingEnabled(enabled);
+      sendResponse({ success: true });
+      return true;
     }
-    return true;
   });
 })();

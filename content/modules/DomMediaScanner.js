@@ -10,16 +10,22 @@ class DomMediaScanner {
   constructor(overlayPresenter) {
     this.overlayPresenter = overlayPresenter;
     this.discoveredUrls = new Set();
-    this.extensionEnabled = true;
+    this.extensionEnabled = false;
 
     try {
       if (chrome.storage?.local) {
         chrome.storage.local.get({ extensionEnabled: true }, (res) => {
           this.extensionEnabled = res.extensionEnabled !== false;
+          if (this.extensionEnabled) {
+            this.scanAll();
+          }
         });
         chrome.storage.onChanged.addListener((changes) => {
           if (changes.extensionEnabled !== undefined) {
             this.extensionEnabled = changes.extensionEnabled.newValue !== false;
+            if (!this.extensionEnabled && this.overlayPresenter) {
+              this.overlayPresenter.setExtensionEnabled(false);
+            }
           }
         });
       }

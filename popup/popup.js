@@ -208,16 +208,28 @@ class PopupUIManager {
 
   async togglePower(forceState) {
     const nextState = forceState !== undefined ? !!forceState : !this.extensionEnabled;
+    this.extensionEnabled = nextState;
+    this.updatePowerUI();
+
+    // Directly notify current active tab immediately for 0ms instant response on page
+    if (this.currentTab && this.currentTab.id) {
+      chrome.tabs.sendMessage(this.currentTab.id, {
+        type: 'EXTENSION_STATE_CHANGED',
+        enabled: nextState
+      }).catch(() => {});
+    }
+
     try {
       const res = await chrome.runtime.sendMessage({
         type: 'TOGGLE_EXTENSION_ENABLED',
         enabled: nextState
       });
-      this.extensionEnabled = res && res.success ? res.enabled : nextState;
+      if (res && res.success) {
+        this.extensionEnabled = res.enabled;
+      }
     } catch {
       try {
         await chrome.storage.local.set({ extensionEnabled: nextState });
-        this.extensionEnabled = nextState;
       } catch {}
     }
     this.updatePowerUI();
@@ -228,16 +240,28 @@ class PopupUIManager {
 
   async toggleFloating(forceState) {
     const nextState = forceState !== undefined ? !!forceState : !this.enableFloatingButton;
+    this.enableFloatingButton = nextState;
+    this.updateFloatingUI();
+
+    // Directly notify current active tab immediately
+    if (this.currentTab && this.currentTab.id) {
+      chrome.tabs.sendMessage(this.currentTab.id, {
+        type: 'FLOATING_BUTTON_STATE_CHANGED',
+        enabled: nextState
+      }).catch(() => {});
+    }
+
     try {
       const res = await chrome.runtime.sendMessage({
         type: 'TOGGLE_FLOATING_BUTTON',
         enabled: nextState
       });
-      this.enableFloatingButton = res && res.success ? res.enabled : nextState;
+      if (res && res.success) {
+        this.enableFloatingButton = res.enabled;
+      }
     } catch {
       try {
         await chrome.storage.local.set({ enableFloatingButton: nextState });
-        this.enableFloatingButton = nextState;
       } catch {}
     }
     this.updateFloatingUI();

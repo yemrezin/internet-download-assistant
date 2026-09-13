@@ -6,45 +6,97 @@
 class VideoOverlayPresenter {
   constructor() {
     this.trackedVideos = new WeakMap();
-    this.isEnabled = true;
+    this.trackedContainers = new Set();
+    this.extensionEnabled = false;
+    this.enableFloatingButton = false;
+    this.isEnabled = false;
 
     this.loadSettings();
   }
 
-  loadSettings() {
-    const updateState = (res) => {
-      const prevEnabled = this.isEnabled;
-      this.isEnabled = res.extensionEnabled !== false && res.enableFloatingButton !== false;
-      if (!this.isEnabled) {
-        document.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
-      } else if (!prevEnabled && this.isEnabled) {
+  setExtensionEnabled(enabled) {
+    this.extensionEnabled = !!enabled;
+    this.updateEnabledState();
+  }
+
+  setFloatingEnabled(enabled) {
+    this.enableFloatingButton = !!enabled;
+    this.updateEnabledState();
+  }
+
+  updateEnabledState() {
+    const nextEnabled = this.extensionEnabled && this.enableFloatingButton;
+    const prevEnabled = this.isEnabled;
+    this.isEnabled = nextEnabled;
+
+    if (!nextEnabled) {
+      document.documentElement.setAttribute('data-vda-disabled', 'true');
+      if (document.body) document.body.setAttribute('data-vda-disabled', 'true');
+      this.purgeAllWidgets();
+    } else {
+      document.documentElement.removeAttribute('data-vda-disabled');
+      if (document.body) document.body.removeAttribute('data-vda-disabled');
+      if (!prevEnabled) {
         this.trackedVideos = new WeakMap();
         document.querySelectorAll('video').forEach((v) => this.attach(v));
       }
-    };
+    }
+  }
 
+  purgeAllWidgets() {
+    if (this.trackedContainers) {
+      for (const c of this.trackedContainers) {
+        try { c.remove(); } catch {}
+      }
+      this.trackedContainers.clear();
+    }
+
+    document.querySelectorAll('.vda-player-widget').forEach((el) => {
+      try { el.remove(); } catch {}
+    });
+
+    const deepPurge = (root) => {
+      if (!root) return;
+      try {
+        if (root.querySelectorAll) {
+          root.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
+          const allEls = root.querySelectorAll('*');
+          for (const el of allEls) {
+            if (el.shadowRoot) deepPurge(el.shadowRoot);
+          }
+        }
+      } catch {}
+    };
+    deepPurge(document);
+  }
+
+  loadSettings() {
     try {
       if (!chrome.storage?.local) return;
       chrome.storage.local.get({ extensionEnabled: true, enableFloatingButton: true }, (res) => {
         if (chrome.runtime?.lastError) return;
-        updateState(res);
+        this.extensionEnabled = res.extensionEnabled !== false;
+        this.enableFloatingButton = res.enableFloatingButton !== false;
+        this.updateEnabledState();
       });
 
       chrome.storage.onChanged.addListener((changes) => {
-        if (changes.extensionEnabled !== undefined || changes.enableFloatingButton !== undefined) {
-          chrome.storage.local.get({ extensionEnabled: true, enableFloatingButton: true }, (res) => {
-            if (chrome.runtime?.lastError) return;
-            updateState(res);
-          });
+        if (changes.extensionEnabled !== undefined) {
+          this.extensionEnabled = changes.extensionEnabled.newValue !== false;
+          this.updateEnabledState();
+        }
+        if (changes.enableFloatingButton !== undefined) {
+          this.enableFloatingButton = changes.enableFloatingButton.newValue !== false;
+          this.updateEnabledState();
         }
       });
 
       if (chrome.runtime?.onMessage) {
         chrome.runtime.onMessage.addListener((message) => {
-          if (message.type === 'EXTENSION_STATE_CHANGED' || message.type === 'FLOATING_BUTTON_STATE_CHANGED') {
-            chrome.storage.local.get({ extensionEnabled: true, enableFloatingButton: true }, (res) => {
-              updateState(res);
-            });
+          if (message.type === 'EXTENSION_STATE_CHANGED') {
+            this.setExtensionEnabled(message.enabled !== false);
+          } else if (message.type === 'FLOATING_BUTTON_STATE_CHANGED') {
+            this.setFloatingEnabled(message.enabled !== false);
           }
         });
       }
@@ -100,6 +152,7 @@ class VideoOverlayPresenter {
 
     const container = document.createElement('div');
     container.className = 'vda-player-widget';
+    this.trackedContainers.add(container);
 
     const quality = VideoOverlayPresenter.getResolutionBadge(video);
 
@@ -133,6 +186,7 @@ class VideoOverlayPresenter {
 
       const updateCoordinates = () => {
         if (!video.isConnected) {
+          this.trackedContainers.delete(container);
           container.remove();
           return;
         }
@@ -157,9 +211,8 @@ class VideoOverlayPresenter {
       e.stopPropagation();
       e.preventDefault();
 
-      // Immediately remove all floating widgets from the page
-      document.querySelectorAll('.vda-player-widget').forEach((el) => el.remove());
-      this.isEnabled = false;
+      // Immediately purge all widgets across document and shadow roots
+      this.setFloatingEnabled(false);
 
       // Persist setting so it does not appear again across playlist videos or page reloads
       try {

@@ -158,7 +158,7 @@ class ServiceWorkerController {
               try {
                 const tabs = await chrome.tabs.query({});
                 for (const t of tabs) {
-                  if (t.id && t.url && !t.url.startsWith('chrome')) {
+                  if (t.id && (!t.url || !t.url.startsWith('chrome'))) {
                     chrome.tabs.sendMessage(t.id, {
                       type: 'EXTENSION_STATE_CHANGED',
                       enabled: nextState
@@ -179,7 +179,7 @@ class ServiceWorkerController {
               try {
                 const tabs = await chrome.tabs.query({});
                 for (const t of tabs) {
-                  if (t.id && t.url && !t.url.startsWith('chrome')) {
+                  if (t.id && (!t.url || !t.url.startsWith('chrome'))) {
                     chrome.tabs.sendMessage(t.id, {
                       type: 'FLOATING_BUTTON_STATE_CHANGED',
                       enabled: nextState
