@@ -24,6 +24,18 @@ export class DownloadService {
     const tabMedia = await this.storageService.getTabMedia(tabId);
     if (!tabMedia || tabMedia.length === 0) return null;
 
+    // Prefer explicitly flagged default quick-download stream (e.g. YouTube 1080p Full HD with audio)
+    const preferredQuickStream = tabMedia.find(
+      (m) =>
+        m.isDefaultQuickDownload &&
+        !MediaClassifier.isBlobUrl(m.url) &&
+        !m.isSubtitle &&
+        !m.isAudio &&
+        !MediaClassifier.isAudio(m.format, m.mimeType) &&
+        !MediaClassifier.isSubtitle(m.format, m.mimeType)
+    );
+    if (preferredQuickStream) return preferredQuickStream;
+
     // Prefer video streams (M3U8 / MP4), skip subtitles, audio tracks, and blob URLs
     const videoStream = tabMedia.find(
       (m) =>
@@ -103,6 +115,17 @@ export class DownloadService {
     const fallbackExt = (effectiveFormat || 'mp4').toLowerCase();
     const cleanFilename = MediaClassifier.sanitizeFilename(effectiveTitle, fallbackExt);
 
+    // If chrome.downloads API is not available (e.g. Safari on iOS / mobile),
+    // delegate download to the client layer (popup / page context)
+    if (!chrome.downloads || typeof chrome.downloads.download !== 'function') {
+      return {
+        success: true,
+        requiresClientDownload: true,
+        url: effectiveUrl,
+        filename: cleanFilename
+      };
+    }
+
     // Standard download via chrome.downloads
     const downloadOptions = {
       url: effectiveUrl,
@@ -137,6 +160,16 @@ export class DownloadService {
               targetUrl = `data:${blob.type || 'application/octet-stream'};base64,${btoa(binary)}`;
             } else {
               throw new Error(errorMsg || 'Tarayıcı doğrudan indirmeyi reddetti.');
+            }
+
+            if (!chrome.downloads || typeof chrome.downloads.download !== 'function') {
+              resolve({
+                success: true,
+                requiresClientDownload: true,
+                url: targetUrl || effectiveUrl,
+                filename: cleanFilename
+              });
+              return;
             }
 
             chrome.downloads.download(

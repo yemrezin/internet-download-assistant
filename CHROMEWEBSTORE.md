@@ -1,6 +1,6 @@
 # Chrome Web Store & Edge Add-ons Listing — Internet Video Download Assistant
 
-> Last Updated: 2026-09-07
+> Last Updated: 2026-12-25
 
 ## Store Listing
 
@@ -8,30 +8,30 @@
 Internet Video Download Assistant
 
 **Short Description** [REQUIRED]
-IDM tarzı yüzen buton ve açılır pencere ile web sayfalarında açık olan videoları kolayca tespit edip yüksek kalitede indirin.
+IDM tarzı yüzen buton ve açılır pencere ile web sayfalarındaki videoları, sesleri ve altyazıları yüksek kalitede tek tıkla indirin.
 
 **Detailed Description** [REQUIRED]
-Internet Video Download Assistant, web sayfalarında izlediğiniz videoları Internet Download Manager (IDM) tarzında otomatik olarak tespit eden ve tek tıkla bilgisayarınıza indirmenizi sağlayan modern bir Manifest V3 tarayıcı eklentisidir.
+Internet Video Download Assistant, web sayfalarında izlediğiniz videoları Internet Download Manager (IDM) tarzında otomatik olarak tespit eden ve tek tıkla cihazınıza kaydetmenizi sağlayan hızlı, sade ve güvenli bir tarayıcı eklentisidir.
 
 ÖNE ÇIKAN ÖZELLİKLER:
-• IDM Tarzı Yüzen İndirme Butonu: Sayfada video oynatıldığında veya fare video üzerine getirildiğinde videonun sağ üst köşesinde "Videoyu İndir" butonu belirir.
-• Çift Yönlü Algılama: Hem web sitesi ağ trafiğini (network sniffing) hem de sayfa içi HTML5 oynatıcıları (DOM) tarayarak en yüksek kalitedeki video akışlarını yakalar.
-• Akıllı Kalite ve Boyut Göstergesi: Videoların çözünürlüklerini (4K, 1080p, 720p vb.) ve yaklaşık dosya boyutlarını indirmeden önce gösterir.
-• HLS ve M3U8 Akış Desteği: Modern video sitelerinin parçalı akışlarını (HLS/M3U8) yerleşik segment indirici ile tek bir video dosyasında birleştirir.
-• Önizleme Oynatıcısı: İndirmeden önce videonun doğru video olduğundan emin olmak için açılır pencere içinde mini video önizleme desteği.
-• Reklam ve Ses Filtresi: Arka plan ses efektlerini ve küçük reklamları filtreleyerek sadece gerçek videoları listeler.
-• %100 Yerel ve Güvenli: Hiçbir veriniz üçüncü taraf sunuculara gönderilmez, tüm işlemler doğrudan tarayıcınız içinde yerel olarak gerçekleşir.
+• IDM Tarzı Yüzen İndirme Butonu: Sayfada bir video oynatıldığında oynatıcının sağ üst köşesinde "Videoyu İndir" butonu belirir; tek tıkla indirmeyi başlatır ve canlı ilerleme yüzdesini gösterir.
+• Çoklu Kalite, Ses ve Altyazı Seçimi: Mevcut tüm çözünürlükleri (1080p Full HD, 720p HD, 480p, 360p vb.), yalnızca ses (M4A / MP3) ve altyazı (VTT / SRT) seçeneklerini kesin dosya boyutlarıyla listeler.
+• Standart MP4 ve Parçalı Yayın Desteği: Ayrı ses ve görüntü akışlarını veya parçalı yayınları (HLS / M3U8) ek bir programa ihtiyaç duymadan tüm medya oynatıcılarla uyumlu tek bir video dosyası olarak kaydeder.
+• Kesintisiz Arka Plan İndirmesi: İndirmeyi başlattıktan sonra açılır pencereyi kapatsanız veya başka sekmeye geçseniz bile indirme arka planda devam eder; dilediğiniz an tek tıkla iptal edebilirsiniz.
+• Mini Sesli Önizleme: İndirmeden önce doğru medyayı seçtiğinizden emin olmak için açılır pencere içinde anında önizleme yapabilirsiniz.
+• Hızlı Kontrol Anahtarları: Eklentiyi veya video üzerindeki yüzen butonu dilediğiniz zaman tek tıkla kapatıp açabilirsiniz.
+• %100 Yerel ve Gizlilik Odaklı: Hiçbir gezinme veriniz üçüncü taraf sunuculara gönderilmez; tüm işlemler doğrudan tarayıcınız içinde yerel olarak gerçekleşir.
 
 NASIL KULLANILIR?
-1. İzlemek istediğiniz videonun bulunduğu web sayfasına gidin.
-2. Videoyu oynatmaya başladığınızda sağ üstte IDM tarzı "Videoyu İndir" butonu belirecektir.
-3. İster bu butona tıklayarak, ister tarayıcı araç çubuğundaki eklenti simgesine tıklayarak tespit edilen videoları listeleyip indirebilirsiniz.
+1. İzlemek istediğiniz videonun bulunduğu web sayfasını açın.
+2. Videonun sağ üst köşesinde beliren "Videoyu İndir" butonuna tıklayarak anında indirin veya araç çubuğundaki eklenti simgesine tıklayarak istediğiniz kaliteyi seçin.
+3. İndirme tamamlandığında dosya otomatik olarak tarayıcınızın varsayılan indirme klasörüne kaydedilir.
 
 **Category** [REQUIRED]
 Productivity
 
 **Single Purpose** [REQUIRED]
-Web sayfalarında oynatılan video ve ses dosyalarını tespit ederek kullanıcının doğrudan indirmesini sağlar.
+Web sayfalarında oynatılan video, ses ve altyazı akışlarını tespit ederek kullanıcının seçtiği kalitede yerel cihazına indirmesini sağlar.
 
 **Primary Language** [REQUIRED]
 Turkish
@@ -49,12 +49,15 @@ Turkish
 
 | Permission | Type | Justification |
 |---|---|---|
-| `downloads` | permissions | Kullanıcının indirmek istediği video dosyalarını tarayıcının indirme yöneticisi aracılığıyla yerel diske kaydetmek için gereklidir. |
-| `storage` | permissions | Tespit edilen medya bilgilerini sekmelere göre geçici olarak hafızada tutmak ve kullanıcının tercih ettiği ayarları (filtreleme, buton görünürlüğü vb.) saklamak için gereklidir. |
-| `tabs` | permissions | Aktif sekmenin URL'sini, başlığını okumak ve sekmeler arası geçişte video sayacını (badge) güncellemek için gereklidir. |
-| `webRequest` | permissions | Web sayfasında yüklenen video akışlarını (video/mp4, m3u8, webm) ağ başlıkları üzerinden pasif olarak tespit etmek için gereklidir. |
-| `scripting` | permissions | Kullanıcı açılır pencereden "Sayfayı Tara" butonuna bastığında sayfadaki video etiketlerini taramak için gereklidir. |
-| `<all_urls>` | host_permissions | Eklentinin herhangi bir web sitesinde (video portalları, haber siteleri, eğitim platformları) oynatılan videoları tespit edebilmesi için gereklidir. |
+| `downloads` | permissions | Kullanıcının seçtiği video, ses ve altyazı dosyalarını tarayıcının yerel indirme yöneticisi aracılığıyla diske kaydetmek için gereklidir. |
+| `storage` | permissions | Sekme bazlı tespit edilen medya listesini geçici oturum belleğinde tutmak ve kullanıcının eklenti/yüzen buton tercihlerini kaydetmek için gereklidir. |
+| `tabs` | permissions | Aktif sekmenin adresini ve başlığını okuyarak doğru medya listesini göstermek ve sekme geçişlerinde araç çubuğu rozet sayacını güncellemek için gereklidir. |
+| `webRequest` | permissions | Sayfada yüklenen video, ses ve HLS/M3U8 yayın akışlarını ağ yanıt başlıkları üzerinden pasif olarak tespit etmek için gereklidir. |
+| `webRequestExtraHeaders` | permissions | Bazı medya sunucularının indirme sırasında doğruladığı Referer ve Origin başlıklarını doğru şekilde okuyabilmek için gereklidir. |
+| `scripting` | permissions | Kullanıcı sayfayı taradığında veya dinamik video oynatıcılarında mevcut kalite ve altyazı seçeneklerini çözümlemek için gereklidir. |
+| `declarativeNetRequest` | permissions | Hotlink korumalı harici medya CDN sunucularından parçalı video indirilirken yalnızca hedef CDN alan adına geçerli Referer başlığını eklemek için gereklidir. |
+| `offscreen` | permissions | Kullanıcı eklenti penceresini kapattığında dahi parçalı video indirme ve ses-görüntü birleştirme işleminin arka planda kesintisiz tamamlanması için gereklidir. |
+| `<all_urls>` | host_permissions | Kullanıcının ziyaret ettiği herhangi bir haber, eğitim veya video sitesindeki medya akışlarını tespit edip indirebilmesi için gereklidir. |
 
 ## Privacy & Data Use
 
@@ -77,4 +80,6 @@ Turkish
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 1.0.0 | 2026-09-07 | İlk kararlı sürüm: Ağ ve DOM koklama, IDM yüzen buton, HLS/M3U8 indirici, modern popup. | Draft |
+| 2.1.0 | 2026-12-25 | YouTube tam kalite (1080p60/1080p/720p/480p/360p), M4A ses ve VTT altyazı desteği; tüm oynatıcılarla uyumlu Progressive Fast-Start MP4/M4A birleştirici; fMP4 HLS otomatik MP4 kaydı; macOS/iOS Safari uyumluluğu ve güç/yüzen buton kontrolleri. | Ready |
+| 2.0.0 | 2026-09-08 | Modüler SOLID mimari, arka plan kesintisiz Offscreen indirme motoru, anlık iptal seçeneği, güvenli CDN DNR kalkanı ve koyu monokrom arayüz. | Released |
+| 1.0.0 | 2026-09-07 | İlk kararlı sürüm: Ağ ve DOM medya tespiti, IDM yüzen buton, HLS/M3U8 indirici, modern açılır pencere. | Released |

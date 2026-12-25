@@ -1,10 +1,11 @@
 {
   "name": "internet-download-assistant",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "IDM tarzında web sayfalarındaki videoları otomatik tespit edip yüksek kalitede indiren video indirme yardımcısı.",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "build:safari": "node scripts/sync-safari.js"
   },
   "keywords": [
     "chrome-extension",

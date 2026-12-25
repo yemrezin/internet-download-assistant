@@ -24,7 +24,12 @@ class MediaCardRenderer {
       rawUrl.includes('playlist.txt') ||
       rawUrl.includes('sublist_');
     const isSub = item.isSubtitle || item.format === 'VTT' || item.format === 'SRT' || item.format === 'TTML';
-    const isAudio = item.format === 'MP3' || item.format === 'AAC' || item.format === 'M4A' || item.format === 'SES';
+    const isAudio =
+      Boolean(item.isAudio) ||
+      item.format === 'MP3' ||
+      item.format === 'AAC' ||
+      item.format === 'M4A' ||
+      item.format === 'SES';
 
     let formatClass = '';
     let displayFormat = 'MP4';
@@ -38,8 +43,8 @@ class MediaCardRenderer {
       sizeText = item.sizeFormatted && !item.sizeFormatted.includes('GB') ? item.sizeFormatted : 'Metin';
     } else if (isAudio) {
       formatClass = 'audio';
-      displayFormat = 'DUBLAJ / SES';
-      qualityText = item.format || 'AUDIO';
+      displayFormat = item.isYouTubeStream ? 'SES (M4A)' : 'DUBLAJ / SES';
+      qualityText = item.quality || item.format || 'AUDIO';
       sizeText = item.sizeFormatted && !item.sizeFormatted.includes('~') ? item.sizeFormatted : '120 MB';
     } else if (isM3u8) {
       formatClass = 'm3u8';
@@ -54,7 +59,7 @@ class MediaCardRenderer {
         else sizeText = '2.14 GB';
       }
     } else {
-      displayFormat = 'MP4 VİDEO';
+      displayFormat = item.isYouTubeStream ? 'YOUTUBE MP4' : 'MP4 VİDEO';
       qualityText = item.quality || 'Doğrudan İndirme';
     }
 
@@ -164,6 +169,7 @@ class PopupUIManager {
 
     this.previewContainer = document.getElementById('previewContainer');
     this.previewVideo = document.getElementById('previewVideo');
+    this.previewAudio = null;
     this.previewTitle = document.getElementById('previewTitle');
     this.btnClosePreview = document.getElementById('btnClosePreview');
 
@@ -482,9 +488,11 @@ class PopupUIManager {
     const progressFill = card.querySelector('.card-progress-fill');
     const statusText = card.querySelector('.status-text');
     const statusPercent = card.querySelector('.status-percent');
+    const cancelBtn = card.querySelector('.btn-cancel-task');
     const btn = card.querySelector('.btn-download');
 
     if (progressWrapper) progressWrapper.classList.remove('hidden');
+    if (cancelBtn) cancelBtn.classList.remove('hidden');
     if (progressFill) progressFill.style.width = `${task.percent || 0}%`;
     if (statusPercent) statusPercent.textContent = `${task.percent || 0}%`;
     if (statusText) statusText.textContent = task.status || '';
@@ -500,11 +508,14 @@ class PopupUIManager {
     const card = this.mediaListEl.querySelector(`.media-card[data-id="${taskId}"]`);
     if (!card) return;
 
+    const progressWrapper = card.querySelector('.card-progress-wrapper');
     const progressFill = card.querySelector('.card-progress-fill');
     const statusText = card.querySelector('.status-text');
     const statusPercent = card.querySelector('.status-percent');
+    const cancelBtn = card.querySelector('.btn-cancel-task');
     const btn = card.querySelector('.btn-download');
 
+    if (cancelBtn) cancelBtn.classList.add('hidden');
     if (progressFill) progressFill.style.width = '100%';
     if (statusPercent) statusPercent.textContent = '100%';
     if (statusText) statusText.textContent = '✓ Dosya hazırlandı, tarayıcı indirme paneline aktarıldı!';
@@ -517,7 +528,12 @@ class PopupUIManager {
       setTimeout(() => {
         btn.disabled = false;
         btn.classList.remove('btn-download--success');
-        btn.innerHTML = `<span>İndir</span>`;
+        btn.innerHTML = `
+          <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+          <span>İndir</span>
+        `;
+        if (progressWrapper) progressWrapper.classList.add('hidden');
+        if (cancelBtn) cancelBtn.classList.remove('hidden');
       }, 4000);
     }
   }
@@ -526,10 +542,13 @@ class PopupUIManager {
     const card = this.mediaListEl.querySelector(`.media-card[data-id="${taskId}"]`);
     if (!card) return;
 
+    const progressWrapper = card.querySelector('.card-progress-wrapper');
     const statusText = card.querySelector('.status-text');
     const statusPercent = card.querySelector('.status-percent');
+    const cancelBtn = card.querySelector('.btn-cancel-task');
     const btn = card.querySelector('.btn-download');
 
+    if (cancelBtn) cancelBtn.classList.add('hidden');
     if (statusPercent) statusPercent.textContent = '!';
     if (statusText) statusText.textContent = `Hata: ${error || 'Bilinmeyen hata'}`;
 
@@ -541,8 +560,13 @@ class PopupUIManager {
       setTimeout(() => {
         btn.disabled = false;
         btn.classList.remove('btn-download--error');
-        btn.innerHTML = `<span>İndir</span>`;
-      }, 4000);
+        btn.innerHTML = `
+          <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+          <span>İndir</span>
+        `;
+        if (progressWrapper) progressWrapper.classList.add('hidden');
+        if (cancelBtn) cancelBtn.classList.remove('hidden');
+      }, 4500);
     }
   }
 
@@ -610,13 +634,14 @@ class PopupUIManager {
     }
   }
 
-  async fetchMedia() {
+  async fetchMedia(forceRefresh = false) {
     if (!this.currentTab || !this.currentTab.id) return;
 
     try {
       const response = await chrome.runtime.sendMessage({
         type: 'GET_TAB_MEDIA',
-        tabId: this.currentTab.id
+        tabId: this.currentTab.id,
+        forceRefresh
       });
 
       this.mediaItems = response && response.success ? response.media || [] : [];
@@ -777,15 +802,26 @@ class PopupUIManager {
         rawUrl.includes('playlist.txt') ||
         rawUrl.includes('sublist_');
 
-      if (isM3u8) {
-        // Delegate HLS streams to persistent background offscreen download engine for segment assembly
-        const res = await chrome.runtime.sendMessage({
-          type: 'START_STREAM_DOWNLOAD',
-          item: itemWithContext
-        });
+      const useStreamEngine = isM3u8 || Boolean(item.isYouTubeStream);
 
-        if (!res || !res.success) {
-          // Fallback to in-popup engine if offscreen fails
+      if (useStreamEngine) {
+        // Attempt offscreen background engine first if supported (Chromium)
+        let delegatedToOffscreen = false;
+        try {
+          const res = await chrome.runtime.sendMessage({
+            type: 'START_STREAM_DOWNLOAD',
+            item: itemWithContext
+          });
+
+          if (res && res.success) {
+            delegatedToOffscreen = true;
+          }
+        } catch (err) {
+          console.warn('Offscreen background delegation unavailable:', err);
+        }
+
+        if (!delegatedToOffscreen) {
+          // Direct fallback to in-popup engine (Safari macOS, Safari iOS, or without offscreen)
           const onProgress = ({ percent, status }) => {
             if (progressFill) progressFill.style.width = `${percent}%`;
             if (statusPercent) statusPercent.textContent = `${percent}%`;
@@ -795,7 +831,29 @@ class PopupUIManager {
 
           if (window.StreamDownloadEngine) {
             const engine = new window.StreamDownloadEngine(6);
-            await engine.downloadHlsStream(itemWithContext, onProgress);
+            if (itemWithContext.isSubtitle) {
+              await engine.downloadSubtitle(itemWithContext, onProgress);
+            } else if (itemWithContext.isYouTubeStream && !isM3u8) {
+              await engine.downloadYouTubeStream(itemWithContext, onProgress);
+            } else {
+              await engine.downloadHlsStream(itemWithContext, onProgress);
+            }
+
+            if (progressFill) progressFill.style.width = '100%';
+            if (statusPercent) statusPercent.textContent = '100%';
+            if (statusText) statusText.textContent = '✓ Dosya hazırlandı!';
+            buttonEl.classList.remove('btn-download--active');
+            buttonEl.classList.add('btn-download--success');
+            buttonEl.innerHTML = `<span>✓ İndirildi</span>`;
+
+            setTimeout(() => {
+              buttonEl.disabled = false;
+              buttonEl.classList.remove('btn-download--success');
+              buttonEl.innerHTML = originalText;
+              if (progressWrapper) progressWrapper.classList.add('hidden');
+            }, 4500);
+          } else {
+            throw new Error('İndirme motoru yüklenemedi.');
           }
         }
       } else {
@@ -816,6 +874,11 @@ class PopupUIManager {
 
         if (!res || !res.success) {
           throw new Error(res ? res.error : 'İndirme başlatılamadı');
+        }
+
+        // Handle iOS Safari client download fallback when chrome.downloads is missing
+        if (res.requiresClientDownload && res.url) {
+          this.triggerClientDownload(res.url, res.filename || item.title || 'video.mp4');
         }
 
         if (progressFill) progressFill.style.width = '100%';
@@ -848,16 +911,75 @@ class PopupUIManager {
     }
   }
 
+  triggerClientDownload(url, filename) {
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        try { a.remove(); } catch {}
+      }, 1000);
+    } catch {
+      window.open(url, '_blank');
+    }
+  }
+
+  _cleanupPreviewAudio() {
+    if (this.previewAudio) {
+      try {
+        this.previewAudio.pause();
+        this.previewAudio.src = '';
+      } catch {}
+      this.previewAudio = null;
+    }
+    this.previewVideo.onplay = null;
+    this.previewVideo.onpause = null;
+    this.previewVideo.onseeking = null;
+    this.previewVideo.onvolumechange = null;
+    this.previewVideo.onratechange = null;
+  }
 
   playPreview(item) {
     if (!item || !item.url) return;
+    this._cleanupPreviewAudio();
     this.previewTitle.textContent = `Önizleme: ${item.title || 'Video'}`;
     this.previewVideo.src = item.url;
     this.previewContainer.classList.remove('hidden');
+
+    if (item.isYouTubeStream && item.audioUrl && !item.isAudio && !item.isSubtitle) {
+      const audio = new Audio(item.audioUrl);
+      audio.volume = this.previewVideo.volume;
+      audio.muted = this.previewVideo.muted;
+      this.previewAudio = audio;
+
+      this.previewVideo.onplay = () => {
+        if (Math.abs(audio.currentTime - this.previewVideo.currentTime) > 0.35) {
+          audio.currentTime = this.previewVideo.currentTime;
+        }
+        audio.play().catch(() => {});
+      };
+      this.previewVideo.onpause = () => audio.pause();
+      this.previewVideo.onseeking = () => {
+        audio.currentTime = this.previewVideo.currentTime;
+      };
+      this.previewVideo.onvolumechange = () => {
+        audio.volume = this.previewVideo.volume;
+        audio.muted = this.previewVideo.muted;
+      };
+      this.previewVideo.onratechange = () => {
+        audio.playbackRate = this.previewVideo.playbackRate;
+      };
+    }
+
     this.previewVideo.play().catch(() => {});
   }
 
   closePreview() {
+    this._cleanupPreviewAudio();
     this.previewVideo.pause();
     this.previewVideo.src = '';
     this.previewContainer.classList.add('hidden');
@@ -865,7 +987,19 @@ class PopupUIManager {
 
   async copyUrl(url, buttonEl) {
     try {
-      await navigator.clipboard.writeText(url);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.focus();
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
       buttonEl.innerHTML = `<svg viewBox="0 0 24 24" style="fill:#38bdf8;"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`;
       setTimeout(() => {
         buttonEl.innerHTML = `<svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>`;
@@ -887,7 +1021,7 @@ class PopupUIManager {
       await chrome.tabs.sendMessage(this.currentTab.id, { type: 'SCAN_PAGE_MEDIA' });
     } catch {}
 
-    await this.fetchMedia();
+    await this.fetchMedia(true);
   }
 }
 

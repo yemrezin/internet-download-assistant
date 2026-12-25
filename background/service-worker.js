@@ -2,6 +2,7 @@ import { StorageService } from './services/StorageService.js';
 import { HeaderRuleService } from './services/HeaderRuleService.js';
 import { DownloadService } from './services/DownloadService.js';
 import { MediaSnifferService } from './services/MediaSnifferService.js';
+import { YouTubeService } from './services/YouTubeService.js';
 
 /**
  * ServiceWorker Controller
@@ -13,41 +14,44 @@ class ServiceWorkerController {
     this.headerRuleService = new HeaderRuleService();
     this.downloadService = new DownloadService(this.headerRuleService, this.storageService);
     this.mediaSnifferService = new MediaSnifferService(this.storageService);
+    this.youTubeService = new YouTubeService(this.storageService);
     this.activeDownloadTasks = new Map();
     this.creatingOffscreenPromise = null;
   }
 
   async ensureOffscreenDocument() {
-    if (!chrome.offscreen) return;
-    if (await chrome.offscreen.hasDocument?.()) return;
+    if (typeof chrome === 'undefined' || !chrome.offscreen || typeof chrome.offscreen.createDocument !== 'function') {
+      return false;
+    }
+    if (await chrome.offscreen.hasDocument?.()) return true;
 
     if (this.creatingOffscreenPromise) {
       await this.creatingOffscreenPromise;
-      return;
+      return true;
     }
 
     this.creatingOffscreenPromise = (async () => {
       try {
-        if (chrome.offscreen.createDocument) {
-          await chrome.offscreen.createDocument({
-            url: 'offscreen/offscreen.html',
-            reasons: ['BLOBS', 'WORKERS'],
-            justification: 'Background HLS stream downloading and video assembly'
-          });
-        }
+        await chrome.offscreen.createDocument({
+          url: 'offscreen/offscreen.html',
+          reasons: ['BLOBS', 'WORKERS'],
+          justification: 'Background HLS and YouTube stream downloading and MP4 audio/video assembly'
+        });
+        return true;
       } catch (err) {
         if (!err.message?.includes('Only a single offscreen document may be created')) {
           console.warn('ServiceWorkerController: Failed creating offscreen document:', err);
         }
+        return false;
       } finally {
         this.creatingOffscreenPromise = null;
       }
     })();
 
-    await this.creatingOffscreenPromise;
+    return await this.creatingOffscreenPromise;
   }
 
-  async waitForOffscreenReady(maxAttempts = 10, delayMs = 50) {
+  async waitForOffscreenReady(maxAttempts = 12, delayMs = 50) {
     for (let i = 0; i < maxAttempts; i++) {
       try {
         const response = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'PING_OFFSCREEN' });
@@ -56,6 +60,64 @@ class ServiceWorkerController {
       await new Promise((r) => setTimeout(r, delayMs));
     }
     return false;
+  }
+
+  notifySourceTab(task, payload) {
+    if (task && task.sourceTabId && chrome.tabs?.sendMessage) {
+      chrome.tabs.sendMessage(task.sourceTabId, payload).catch(() => {});
+    }
+  }
+
+  async startStreamDownloadTask(item, sourceTabId = null) {
+    const hasOffscreen =
+      typeof chrome !== 'undefined' && chrome.offscreen && typeof chrome.offscreen.createDocument === 'function';
+    if (!hasOffscreen) {
+      return {
+        success: false,
+        unsupported: 'offscreen',
+        error: 'Tarayıcı offscreen API desteklemiyor. Yerel indirme motoru devreye alınacak.'
+      };
+    }
+
+    await this.ensureOffscreenDocument();
+    const isReady = await this.waitForOffscreenReady();
+    if (!isReady) {
+      return {
+        success: false,
+        unsupported: 'offscreen',
+        error: 'Offscreen dökümanı hazır değil.'
+      };
+    }
+
+    const taskId = item.id || `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const existingTask = this.activeDownloadTasks.get(taskId);
+    if (existingTask && !existingTask.completed && !existingTask.error) {
+      return { success: true, taskId, alreadyRunning: true };
+    }
+
+    this.activeDownloadTasks.set(taskId, {
+      id: taskId,
+      item,
+      sourceTabId,
+      title: item.title,
+      percent: 0,
+      status: 'Başlatılıyor...',
+      timestamp: Date.now()
+    });
+
+    chrome.action.setBadgeText({ text: '0%' });
+    chrome.action.setBadgeBackgroundColor({ color: '#0284c7' });
+
+    chrome.runtime
+      .sendMessage({
+        target: 'offscreen',
+        type: 'EXECUTE_STREAM_DOWNLOAD',
+        taskId,
+        item
+      })
+      .catch((err) => console.warn('Failed delegating to offscreen:', err));
+
+    return { success: true, taskId };
   }
 
   async syncBadgeState() {
@@ -101,6 +163,17 @@ class ServiceWorkerController {
   }
 
   registerTabListeners() {
+    // Purge stale session media caches upon extension install/reload
+    if (chrome.runtime?.onInstalled) {
+      chrome.runtime.onInstalled.addListener(async () => {
+        try {
+          if (chrome.storage?.session) {
+            await chrome.storage.session.clear();
+          }
+        } catch {}
+      });
+    }
+
     // Watch for extension enabled setting changes
     if (chrome.storage?.onChanged) {
       chrome.storage.onChanged.addListener(async (changes) => {
@@ -110,8 +183,17 @@ class ServiceWorkerController {
       });
     }
 
-    // Reset tab media on navigation start (active downloads are decoupled and persist)
-    chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
+    // Handle full page loads and YouTube SPA URL transitions
+    chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+      const candidateUrl = changeInfo.url || (changeInfo.status === 'complete' ? tab?.url : '');
+
+      if (candidateUrl && YouTubeService.isYouTubeDomain(candidateUrl)) {
+        if (changeInfo.url || changeInfo.status === 'complete') {
+          await this.youTubeService.extractAndRegisterForTab(tabId, candidateUrl);
+        }
+        return;
+      }
+
       if (changeInfo.status === 'loading' && changeInfo.url) {
         await this.storageService.clearTabMedia(tabId);
       }
@@ -159,10 +241,12 @@ class ServiceWorkerController {
                 const tabs = await chrome.tabs.query({});
                 for (const t of tabs) {
                   if (t.id && (!t.url || !t.url.startsWith('chrome'))) {
-                    chrome.tabs.sendMessage(t.id, {
-                      type: 'EXTENSION_STATE_CHANGED',
-                      enabled: nextState
-                    }).catch(() => {});
+                    chrome.tabs
+                      .sendMessage(t.id, {
+                        type: 'EXTENSION_STATE_CHANGED',
+                        enabled: nextState
+                      })
+                      .catch(() => {});
                   }
                 }
               } catch {}
@@ -180,10 +264,12 @@ class ServiceWorkerController {
                 const tabs = await chrome.tabs.query({});
                 for (const t of tabs) {
                   if (t.id && (!t.url || !t.url.startsWith('chrome'))) {
-                    chrome.tabs.sendMessage(t.id, {
-                      type: 'FLOATING_BUTTON_STATE_CHANGED',
-                      enabled: nextState
-                    }).catch(() => {});
+                    chrome.tabs
+                      .sendMessage(t.id, {
+                        type: 'FLOATING_BUTTON_STATE_CHANGED',
+                        enabled: nextState
+                      })
+                      .catch(() => {});
                   }
                 }
               } catch {}
@@ -202,39 +288,51 @@ class ServiceWorkerController {
               break;
             }
 
+            case 'YOUTUBE_PAGE_ACTIVE': {
+              if (tabId) {
+                const pageUrl = message.url || (sender.tab ? sender.tab.url : '');
+                const items = await this.youTubeService.extractAndRegisterForTab(tabId, pageUrl, {
+                  forceRefresh: Boolean(message.forceRefresh)
+                });
+                sendResponse({ success: true, count: items.length });
+              } else {
+                sendResponse({ success: false });
+              }
+              break;
+            }
+
+            case 'SAVE_BLOB_URL': {
+              if (!chrome.downloads || typeof chrome.downloads.download !== 'function') {
+                sendResponse({ success: false, error: 'chrome.downloads desteklenmiyor.' });
+                break;
+              }
+              chrome.downloads.download(
+                {
+                  url: message.blobUrl,
+                  filename: message.filename || `video_${Date.now()}.mp4`,
+                  saveAs: false,
+                  conflictAction: 'uniquify'
+                },
+                (downloadId) => {
+                  if (chrome.runtime.lastError) {
+                    sendResponse({ success: false, error: chrome.runtime.lastError.message });
+                  } else {
+                    sendResponse({ success: true, downloadId });
+                  }
+                }
+              );
+              break;
+            }
+
             case 'START_STREAM_DOWNLOAD': {
-              await this.ensureOffscreenDocument();
-              await this.waitForOffscreenReady();
-              const item = message.item;
-              const taskId = item.id || `task_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-
-              this.activeDownloadTasks.set(taskId, {
-                id: taskId,
-                item: item,
-                title: item.title,
-                percent: 0,
-                status: 'Başlatılıyor...',
-                timestamp: Date.now()
-              });
-
-              chrome.action.setBadgeText({ text: '0%' });
-              chrome.action.setBadgeBackgroundColor({ color: '#0284c7' });
-
-              chrome.runtime
-                .sendMessage({
-                  target: 'offscreen',
-                  type: 'EXECUTE_STREAM_DOWNLOAD',
-                  taskId,
-                  item
-                })
-                .catch((err) => console.warn('Failed delegating to offscreen:', err));
-
-              sendResponse({ success: true, taskId });
+              const result = await this.startStreamDownloadTask(message.item, tabId || null);
+              sendResponse(result);
               break;
             }
 
             case 'CANCEL_STREAM_DOWNLOAD': {
               const taskId = message.taskId;
+              const existing = this.activeDownloadTasks.get(taskId);
               this.activeDownloadTasks.delete(taskId);
 
               chrome.runtime
@@ -245,13 +343,16 @@ class ServiceWorkerController {
                 })
                 .catch(() => {});
 
+              this.notifySourceTab(existing, { type: 'DOWNLOAD_TASK_CANCELLED', taskId });
               await this.syncBadgeState();
               sendResponse({ success: true, taskId });
               break;
             }
 
             case 'DOWNLOAD_TASK_CANCELLED': {
+              const existing = this.activeDownloadTasks.get(message.taskId);
               this.activeDownloadTasks.delete(message.taskId);
+              this.notifySourceTab(existing, message);
               await this.syncBadgeState();
               break;
             }
@@ -267,6 +368,7 @@ class ServiceWorkerController {
 
               chrome.action.setBadgeText({ text: `${task.percent}%` });
               chrome.action.setBadgeBackgroundColor({ color: '#0284c7' });
+              this.notifySourceTab(task, message);
               break;
             }
 
@@ -279,6 +381,7 @@ class ServiceWorkerController {
               }
               chrome.action.setBadgeText({ text: '✓' });
               chrome.action.setBadgeBackgroundColor({ color: '#10b981' });
+              this.notifySourceTab(task, message);
 
               setTimeout(async () => {
                 this.activeDownloadTasks.delete(message.taskId);
@@ -295,6 +398,7 @@ class ServiceWorkerController {
               }
               chrome.action.setBadgeText({ text: '!' });
               chrome.action.setBadgeBackgroundColor({ color: '#ef4444' });
+              this.notifySourceTab(task, message);
               setTimeout(async () => {
                 this.activeDownloadTasks.delete(message.taskId);
                 await this.syncBadgeState();
@@ -323,6 +427,18 @@ class ServiceWorkerController {
 
             case 'GET_TAB_MEDIA': {
               const targetTabId = message.tabId || tabId;
+              if (targetTabId) {
+                try {
+                  const targetTab = await chrome.tabs.get(targetTabId);
+                  if (targetTab?.url && YouTubeService.isYouTubeDomain(targetTab.url)) {
+                    await this.youTubeService.extractAndRegisterForTab(targetTabId, targetTab.url, {
+                      forceRefresh: Boolean(message.forceRefresh)
+                    });
+                  }
+                } catch {
+                  // Ignore tab query errors
+                }
+              }
               const media = await this.storageService.getTabMedia(targetTabId);
               sendResponse({ success: true, media });
               break;
@@ -330,6 +446,17 @@ class ServiceWorkerController {
 
             case 'RESOLVE_ACTIVE_MEDIA_FOR_TAB': {
               const targetTabId = message.tabId || tabId;
+              if (targetTabId) {
+                try {
+                  const targetTab = await chrome.tabs.get(targetTabId);
+                  const activeUrl = message.pageUrl || targetTab?.url || '';
+                  if (activeUrl && YouTubeService.isYouTubeDomain(activeUrl)) {
+                    await this.youTubeService.extractAndRegisterForTab(targetTabId, activeUrl);
+                  }
+                } catch {
+                  // Ignore
+                }
+              }
               const media = await this.downloadService.resolveActiveTabMedia(targetTabId);
               sendResponse({ success: !!media, media });
               break;

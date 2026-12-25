@@ -7,6 +7,8 @@ import { setupChromeMock } from './chrome-mock.js';
 globalThis.window = globalThis;
 setupChromeMock();
 
+const muxerCode = fs.readFileSync('popup/services/Mp4Muxer.js', 'utf8');
+vm.runInThisContext(muxerCode);
 const scriptCode = fs.readFileSync('popup/services/StreamDownloadEngine.js', 'utf8');
 vm.runInThisContext(scriptCode);
 const StreamDownloadEngine = globalThis.StreamDownloadEngine;
@@ -91,4 +93,62 @@ chunk_003.m4s
   // Should include init.mp4 as the first segment so fMP4 plays properly
   assert.equal(segments[0], 'https://example.com/vod/init.mp4', 'First segment must be init.mp4 from EXT-X-MAP');
   assert.equal(segments.length, 4);
+});
+
+test('StreamDownloadEngine.downloadYouTubeStream fetches byte ranges and bridges SAVE_BLOB_URL in offscreen mode', async () => {
+  setupChromeMock();
+  const originalDownloads = chrome.downloads;
+  delete chrome.downloads; // Simulate MV3 Offscreen document where chrome.downloads is undefined
+
+  let bridgedSaveMsg = null;
+  chrome.runtime.sendMessage = async (msg) => {
+    if (msg.type === 'SAVE_BLOB_URL') {
+      bridgedSaveMsg = msg;
+      return { success: true, downloadId: 999 };
+    }
+    return { success: true };
+  };
+
+  globalThis.fetch = async (url) => {
+    const u = new URL(url);
+    const range = u.searchParams.get('range');
+    assert.ok(range, 'Must append range query param');
+    const [start, end] = range.split('-').map(Number);
+    const sliceLen = end - start + 1;
+    const payload = new Uint8Array(sliceLen).fill(u.pathname.includes('audio') ? 2 : 1);
+    return {
+      ok: true,
+      status: 200,
+      async arrayBuffer() {
+        return payload.buffer;
+      }
+    };
+  };
+
+  try {
+    const engine = new StreamDownloadEngine(4);
+    const progressEvents = [];
+    const res = await engine.downloadYouTubeStream(
+      {
+        id: 'yt_test_137',
+        isYouTubeStream: true,
+        url: 'https://rr1.googlevideo.com/video',
+        videoSize: 3 * 1024 * 1024, // 3 MB -> 2 chunks (2MB + 1MB)
+        audioUrl: 'https://rr1.googlevideo.com/audio',
+        audioSize: 512 * 1024, // 512 KB -> 1 chunk
+        title: 'YouTube Test Video',
+        quality: '1080p Full HD',
+        format: 'MP4'
+      },
+      (p) => progressEvents.push(p)
+    );
+
+    assert.equal(res.success, true);
+    assert.equal(res.downloadId, 999);
+    assert.ok(bridgedSaveMsg, 'Must bridge blob save to Service Worker via SAVE_BLOB_URL');
+    assert.match(bridgedSaveMsg.filename, /YouTube Test Video \[1080p\]\.mp4$/);
+    assert.equal(progressEvents.at(-1).percent, 100);
+  } finally {
+    chrome.downloads = originalDownloads;
+  }
 });

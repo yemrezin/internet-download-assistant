@@ -1,0 +1,474 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1001 /* InternetDownloadAssistantApp.swift in Sources (macOS) */ = {isa = PBXBuildFile; fileRef = 2001 /* InternetDownloadAssistantApp.swift */; };
+		1002 /* InternetDownloadAssistantApp.swift in Sources (iOS) */ = {isa = PBXBuildFile; fileRef = 2001 /* InternetDownloadAssistantApp.swift */; };
+		1003 /* ContentView.swift in Sources (macOS) */ = {isa = PBXBuildFile; fileRef = 2002 /* ContentView.swift */; };
+		1004 /* ContentView.swift in Sources (iOS) */ = {isa = PBXBuildFile; fileRef = 2002 /* ContentView.swift */; };
+		1005 /* SafariWebExtensionHandler.swift in Sources (macOS Extension) */ = {isa = PBXBuildFile; fileRef = 2003 /* SafariWebExtensionHandler.swift */; };
+		1006 /* SafariWebExtensionHandler.swift in Sources (iOS Extension) */ = {isa = PBXBuildFile; fileRef = 2003 /* SafariWebExtensionHandler.swift */; };
+		1007 /* Resources in Resources (macOS Extension) */ = {isa = PBXBuildFile; fileRef = 2004 /* Resources */; };
+		1008 /* Resources in Resources (iOS Extension) */ = {isa = PBXBuildFile; fileRef = 2004 /* Resources */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		2001 /* InternetDownloadAssistantApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared (App)/InternetDownloadAssistantApp.swift"; sourceTree = "<group>"; };
+		2002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared (App)/ContentView.swift"; sourceTree = "<group>"; };
+		2003 /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared (Extension)/SafariWebExtensionHandler.swift"; sourceTree = "<group>"; };
+		2004 /* Resources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "Shared (Extension)/Resources"; sourceTree = "<group>"; };
+		2005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "macOS (App)/Info.plist"; sourceTree = "<group>"; };
+		2006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "iOS (App)/Info.plist"; sourceTree = "<group>"; };
+		2007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "macOS (Extension)/Info.plist"; sourceTree = "<group>"; };
+		2008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "iOS (Extension)/Info.plist"; sourceTree = "<group>"; };
+		3001 /* Internet Download Assistant.app (macOS) */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Internet Download Assistant.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		3002 /* Internet Download Assistant.app (iOS) */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Internet Download Assistant.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		3003 /* Internet Download Assistant Extension.appex (macOS) */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Internet Download Assistant Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		3004 /* Internet Download Assistant Extension.appex (iOS) */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Internet Download Assistant Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0001 /* Root */ = {
+			isa = PBXGroup;
+			children = (
+				0002 /* Shared (App) */,
+				0003 /* Shared (Extension) */,
+				0004 /* macOS (App) */,
+				0005 /* iOS (App) */,
+				0006 /* macOS (Extension) */,
+				0007 /* iOS (Extension) */,
+				0008 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0002 /* Shared (App) */ = {
+			isa = PBXGroup;
+			children = (
+				2001 /* InternetDownloadAssistantApp.swift */,
+				2002 /* ContentView.swift */,
+			);
+			name = "Shared (App)";
+			sourceTree = "<group>";
+		};
+		0003 /* Shared (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				2003 /* SafariWebExtensionHandler.swift */,
+				2004 /* Resources */,
+			);
+			name = "Shared (Extension)";
+			sourceTree = "<group>";
+		};
+		0004 /* macOS (App) */ = {
+			isa = PBXGroup;
+			children = (
+				2005 /* Info.plist */,
+			);
+			name = "macOS (App)";
+			sourceTree = "<group>";
+		};
+		0005 /* iOS (App) */ = {
+			isa = PBXGroup;
+			children = (
+				2006 /* Info.plist */,
+			);
+			name = "iOS (App)";
+			sourceTree = "<group>";
+		};
+		0006 /* macOS (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				2007 /* Info.plist */,
+			);
+			name = "macOS (Extension)";
+			sourceTree = "<group>";
+		};
+		0007 /* iOS (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				2008 /* Info.plist */,
+			);
+			name = "iOS (Extension)";
+			sourceTree = "<group>";
+		};
+		0008 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3001 /* Internet Download Assistant.app (macOS) */,
+				3002 /* Internet Download Assistant.app (iOS) */,
+				3003 /* Internet Download Assistant Extension.appex (macOS) */,
+				3004 /* Internet Download Assistant Extension.appex (iOS) */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5001 /* macOS (App) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6001 /* Build configuration list for macOS (App) */;
+			buildPhases = (
+				7001 /* Sources */,
+				7002 /* Frameworks */,
+				7003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "macOS (App)";
+			productName = "Internet Download Assistant";
+			productReference = 3001 /* Internet Download Assistant.app (macOS) */;
+			productType = "com.apple.product-type.application";
+		};
+		5002 /* iOS (App) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6002 /* Build configuration list for iOS (App) */;
+			buildPhases = (
+				7004 /* Sources */,
+				7005 /* Frameworks */,
+				7006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "iOS (App)";
+			productName = "Internet Download Assistant";
+			productReference = 3002 /* Internet Download Assistant.app (iOS) */;
+			productType = "com.apple.product-type.application";
+		};
+		5003 /* macOS (Extension) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6003 /* Build configuration list for macOS (Extension) */;
+			buildPhases = (
+				7007 /* Sources */,
+				7008 /* Frameworks */,
+				7009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "macOS (Extension)";
+			productName = "Internet Download Assistant Extension";
+			productReference = 3003 /* Internet Download Assistant Extension.appex (macOS) */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		5004 /* iOS (Extension) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6004 /* Build configuration list for iOS (Extension) */;
+			buildPhases = (
+				7010 /* Sources */,
+				7011 /* Frameworks */,
+				7012 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "iOS (Extension)";
+			productName = "Internet Download Assistant Extension";
+			productReference = 3004 /* Internet Download Assistant Extension.appex (iOS) */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0000 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					5001 = { CreatedOnToolsVersion = 15.0; };
+					5002 = { CreatedOnToolsVersion = 15.0; };
+					5003 = { CreatedOnToolsVersion = 15.0; };
+					5004 = { CreatedOnToolsVersion = 15.0; };
+				};
+			};
+			buildConfigurationList = 6000 /* Build configuration list for PBXProject */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 0001 /* Root */;
+			productRefGroup = 0008 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5001 /* macOS (App) */,
+				5002 /* iOS (App) */,
+				5003 /* macOS (Extension) */,
+				5004 /* iOS (Extension) */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7001 /* Sources (macOS App) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1001 /* InternetDownloadAssistantApp.swift */,
+				1003 /* ContentView.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7004 /* Sources (iOS App) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1002 /* InternetDownloadAssistantApp.swift */,
+				1004 /* ContentView.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7007 /* Sources (macOS Extension) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1005 /* SafariWebExtensionHandler.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7010 /* Sources (iOS Extension) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1006 /* SafariWebExtensionHandler.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7011 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7009 /* Resources (macOS Extension) */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1007 /* Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7012 /* Resources (iOS Extension) */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1008 /* Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		8001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		8002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		8003 /* Debug macOS App */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "macOS (App)/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.yunusemre.InternetDownloadAssistant";
+				PRODUCT_NAME = "Internet Download Assistant";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		8004 /* Release macOS App */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "macOS (App)/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.yunusemre.InternetDownloadAssistant";
+				PRODUCT_NAME = "Internet Download Assistant";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		8005 /* Debug iOS App */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "iOS (App)/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.yunusemre.InternetDownloadAssistant";
+				PRODUCT_NAME = "Internet Download Assistant";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8006 /* Release iOS App */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "iOS (App)/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.yunusemre.InternetDownloadAssistant";
+				PRODUCT_NAME = "Internet Download Assistant";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8007 /* Debug macOS Extension */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "macOS (Extension)/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.yunusemre.InternetDownloadAssistant.Extension";
+				PRODUCT_NAME = "Internet Download Assistant Extension";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		8008 /* Release macOS Extension */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "macOS (Extension)/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.yunusemre.InternetDownloadAssistant.Extension";
+				PRODUCT_NAME = "Internet Download Assistant Extension";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		8009 /* Debug iOS Extension */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "iOS (Extension)/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.yunusemre.InternetDownloadAssistant.Extension";
+				PRODUCT_NAME = "Internet Download Assistant Extension";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8010 /* Release iOS Extension */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "iOS (Extension)/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.yunusemre.InternetDownloadAssistant.Extension";
+				PRODUCT_NAME = "Internet Download Assistant Extension";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6000 /* Project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8001 /* Debug */,
+				8002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6001 /* macOS App */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8003 /* Debug */,
+				8004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6002 /* iOS App */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8005 /* Debug */,
+				8006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6003 /* macOS Extension */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8007 /* Debug */,
+				8008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6004 /* iOS Extension */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8009 /* Debug */,
+				8010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 0000 /* Project object */;
+}

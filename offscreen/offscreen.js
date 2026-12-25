@@ -55,8 +55,14 @@ class OffscreenDownloadController {
     };
 
     try {
+      const isHls =
+        (item.format || "").toUpperCase() === "M3U8" ||
+        (item.url || "").toLowerCase().includes(".m3u8");
+
       if (item.isSubtitle) {
         await engine.downloadSubtitle(item, onProgress);
+      } else if (item.isYouTubeStream && !isHls) {
+        await engine.downloadYouTubeStream(item, onProgress);
       } else {
         await engine.downloadHlsStream(item, onProgress);
       }

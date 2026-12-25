@@ -10,6 +10,9 @@
   font-size: 13px;
   line-height: 1.4;
   user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
   transition: opacity 0.2s ease, transform 0.15s ease;
   box-sizing: border-box;
   pointer-events: auto;
@@ -161,5 +164,41 @@ body[data-vda-disabled="true"] .vda-player-widget,
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Mobile & iOS Safari Touch Adaptations */
+@media (max-width: 640px) {
+  .vda-player-widget {
+    font-size: 11px;
+  }
+  .vda-player-widget--attached {
+    top: 8px !important;
+    right: 8px !important;
+  }
+  .vda-player-widget__action-btn {
+    padding: 6px 11px;
+    gap: 5px;
+    border-radius: 20px;
+    min-height: 36px;
+  }
+  .vda-player-widget__icon {
+    width: 14px;
+    height: 14px;
+  }
+  .vda-player-widget__quality-badge {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+  .vda-player-widget__dismiss-btn {
+    width: 22px;
+    height: 22px;
+    margin-left: 2px;
+  }
+  .vda-toast-notification {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    justify-content: center;
   }
 }

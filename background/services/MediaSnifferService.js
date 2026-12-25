@@ -298,6 +298,16 @@ export class MediaSnifferService {
         const url = details.url;
         const urlPath = url.split('?')[0].toLowerCase();
 
+        // Ignore raw YouTube adaptive/SABR videoplayback chunks and internal timedtext JSON calls;
+        // YouTubeService extracts clean, audio-muxed MP4 resolutions and WebVTT subtitles directly.
+        if (
+          url.includes('googlevideo.com/videoplayback') ||
+          url.includes('youtube.com/videoplayback') ||
+          url.includes('youtube.com/api/timedtext')
+        ) {
+          return;
+        }
+
         // Fast reject: Never process segment chunks or image files as media entries
         if (contentType.startsWith('image/') || MediaClassifier.isSegmentChunk(url, contentType)) {
           return;

@@ -7,11 +7,31 @@ class VideoOverlayPresenter {
   constructor() {
     this.trackedVideos = new WeakMap();
     this.trackedContainers = new Set();
+    this.activeTaskId = null;
     this.extensionEnabled = false;
     this.enableFloatingButton = false;
     this.isEnabled = false;
 
     this.loadSettings();
+  }
+
+  handleNavigationChange() {
+    this.activeTaskId = null;
+    for (const container of this.trackedContainers) {
+      const labelEl = container.querySelector('.vda-player-widget__label');
+      if (labelEl) labelEl.textContent = 'Videoyu İndir';
+    }
+    if (this.isEnabled) {
+      document.querySelectorAll('video').forEach((v) => {
+        if (!this.trackedVideos.has(v)) {
+          this.attach(v);
+        } else {
+          const widget = this.trackedVideos.get(v);
+          const badge = widget && widget.querySelector('.vda-player-widget__quality-badge');
+          if (badge) badge.textContent = VideoOverlayPresenter.getResolutionBadge(v);
+        }
+      });
+    }
   }
 
   setExtensionEnabled(enabled) {
@@ -97,6 +117,8 @@ class VideoOverlayPresenter {
             this.setExtensionEnabled(message.enabled !== false);
           } else if (message.type === 'FLOATING_BUTTON_STATE_CHANGED') {
             this.setFloatingEnabled(message.enabled !== false);
+          } else if (this.activeTaskId && message.taskId === this.activeTaskId) {
+            this.handleTaskLifecycleMessage(message);
           }
         });
       }
@@ -289,30 +311,126 @@ class VideoOverlayPresenter {
       document.addEventListener('mousemove', onMouseMove);
       document.addEventListener('mouseup', onMouseUp);
     });
+
+    // Mobile touch interaction for iOS mobile devices (iPhone / iPad) and touch screens
+    container.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.target.closest('.vda-player-widget__dismiss-btn')) return;
+        const touch = e.touches[0];
+        if (!touch) return;
+
+        container.dataset.isDragging = 'false';
+        dragStartX = touch.clientX;
+        dragStartY = touch.clientY;
+
+        const rect = container.getBoundingClientRect();
+        const parentRect = isMountedInside ? targetContainer.getBoundingClientRect() : { left: 0, top: 0 };
+        initialLeft = rect.left - parentRect.left;
+        initialTop = rect.top - parentRect.top;
+
+        const onTouchMove = (moveEvent) => {
+          const moveTouch = moveEvent.touches[0];
+          if (!moveTouch) return;
+          const dx = moveTouch.clientX - dragStartX;
+          const dy = moveTouch.clientY - dragStartY;
+
+          if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+            container.dataset.isDragging = 'true';
+            if (moveEvent.cancelable) {
+              moveEvent.preventDefault(); // Prevent page scrolling during widget drag on iOS
+            }
+            container.classList.remove('vda-player-widget--attached');
+            container.style.left = `${initialLeft + dx}px`;
+            container.style.top = `${initialTop + dy}px`;
+            container.style.right = 'auto';
+            container.style.bottom = 'auto';
+          }
+        };
+
+        const onTouchEnd = () => {
+          document.removeEventListener('touchmove', onTouchMove);
+          document.removeEventListener('touchend', onTouchEnd);
+          document.removeEventListener('touchcancel', onTouchEnd);
+        };
+
+        document.addEventListener('touchmove', onTouchMove, { passive: false });
+        document.addEventListener('touchend', onTouchEnd, { passive: true });
+        document.addEventListener('touchcancel', onTouchEnd, { passive: true });
+      },
+      { passive: true }
+    );
+  }
+
+  handleTaskLifecycleMessage(message) {
+    const updateLabels = (text) => {
+      for (const container of this.trackedContainers) {
+        const label = container.querySelector('.vda-player-widget__label');
+        if (label) label.textContent = text;
+      }
+    };
+
+    if (message.type === 'DOWNLOAD_TASK_PROGRESS') {
+      updateLabels(`%${message.percent || 0} İndiriliyor`);
+    } else if (message.type === 'DOWNLOAD_TASK_COMPLETE') {
+      updateLabels('✓ İndirildi');
+      this.showToast(`İndirme tamamlandı: ${message.title || 'Video'}`);
+      const finishedId = this.activeTaskId;
+      setTimeout(() => {
+        if (this.activeTaskId === finishedId) {
+          this.activeTaskId = null;
+          updateLabels('Videoyu İndir');
+        }
+      }, 3500);
+    } else if (message.type === 'DOWNLOAD_TASK_ERROR') {
+      updateLabels('Videoyu İndir');
+      this.activeTaskId = null;
+      this.showToast(`İndirme hatası: ${message.error || 'Bilinmeyen hata'}`, false);
+    } else if (message.type === 'DOWNLOAD_TASK_CANCELLED') {
+      updateLabels('Videoyu İndir');
+      this.activeTaskId = null;
+    }
   }
 
   async triggerDownload(video) {
     let mediaSource = video.currentSrc || video.src || '';
     const sourceEl = video.querySelector('source');
     let effectiveUrl = mediaSource || (sourceEl ? sourceEl.src : '');
-    const docTitle = document.title ? document.title.split(' - ')[0].trim() : 'Video';
+    const docTitle = document.title ? document.title.replace(/^\(\d+\)\s*/, '').split(' - ')[0].trim() : 'Video';
     let targetFormat = 'MP4';
     let targetReferer = window.location.href;
+    let resolvedMediaItem = null;
 
-    // Resolve active media from background if MSE Blob URL or empty
+    // Resolve active media from background if MSE Blob URL or empty (e.g. YouTube, HLS/DASH players)
     if (!effectiveUrl || effectiveUrl.startsWith('blob:')) {
+      const updateLabels = (text) => {
+        for (const container of this.trackedContainers) {
+          const label = container.querySelector('.vda-player-widget__label');
+          if (label) label.textContent = text;
+        }
+      };
+
+      updateLabels('Hazırlanıyor...');
       try {
         const response = await new Promise((resolve) => {
-          chrome.runtime.sendMessage({ type: 'RESOLVE_ACTIVE_MEDIA_FOR_TAB' }, resolve);
+          chrome.runtime.sendMessage(
+            { type: 'RESOLVE_ACTIVE_MEDIA_FOR_TAB', pageUrl: window.location.href },
+            resolve
+          );
         });
 
         if (response && response.success && response.media) {
+          resolvedMediaItem = response.media;
           effectiveUrl = response.media.url;
           targetFormat = response.media.format || 'MP4';
           targetReferer = response.media.referer || window.location.href;
         }
       } catch (err) {
         console.warn('VideoOverlayPresenter: Failed to resolve active stream:', err);
+      } finally {
+        if (!this.activeTaskId) {
+          updateLabels('Videoyu İndir');
+        }
       }
     }
 
@@ -329,11 +447,47 @@ class VideoOverlayPresenter {
       effectiveUrl.includes('master.txt') ||
       effectiveUrl.includes('sublist_');
 
+    // Delegate YouTube muxed streams and HLS streams directly to the persistent background engine
+    if ((resolvedMediaItem && resolvedMediaItem.isYouTubeStream) || isHls) {
+      const streamItem = resolvedMediaItem || {
+        id: `quick_${Date.now()}`,
+        url: effectiveUrl,
+        title: docTitle,
+        format: isHls ? 'M3U8' : targetFormat,
+        pageUrl: window.location.href,
+        referer: targetReferer
+      };
+
+      try {
+        const startRes = await new Promise((resolve) => {
+          chrome.runtime.sendMessage({ type: 'START_STREAM_DOWNLOAD', item: streamItem }, resolve);
+        });
+
+        if (startRes && startRes.success) {
+          this.activeTaskId = startRes.taskId;
+          for (const container of this.trackedContainers) {
+            const label = container.querySelector('.vda-player-widget__label');
+            if (label) label.textContent = '%0 İndiriliyor';
+          }
+          const qualityNote = streamItem.quality ? ` (${streamItem.quality})` : '';
+          this.showToast(`İndirme başlatıldı: ${streamItem.title || docTitle}${qualityNote}`);
+          return;
+        }
+
+        if (startRes && startRes.unsupported === 'offscreen') {
+          this.showToast('Kalite seçmek ve indirmek için araç çubuğundaki eklenti simgesine tıklayın.');
+          return;
+        }
+      } catch (err) {
+        console.warn('VideoOverlayPresenter: Background stream start failed:', err);
+      }
+    }
+
     chrome.runtime.sendMessage(
       {
         type: 'DOWNLOAD_MEDIA',
         url: effectiveUrl,
-        title: docTitle,
+        title: (resolvedMediaItem && resolvedMediaItem.title) || docTitle,
         pageUrl: window.location.href,
         referer: targetReferer,
         format: isHls ? 'M3U8' : targetFormat
@@ -345,7 +499,7 @@ class VideoOverlayPresenter {
           } else if (res.message) {
             this.showToast(res.message);
           } else {
-            this.showToast(`İndirme başlatıldı: ${docTitle}`);
+            this.showToast(`İndirme başlatıldı: ${(resolvedMediaItem && resolvedMediaItem.title) || docTitle}`);
           }
         } else {
           this.showToast(`İndirme başlatılamadı: ${res ? res.error : 'Bilinmeyen hata'}`, false);

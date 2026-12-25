@@ -43,3 +43,30 @@ test('DownloadService.executeDownload triggers chrome.downloads for direct MP4 v
   assert.match(dl.filename, /\.mp4$/, 'Filename must have .mp4 extension');
   assert.equal(dl.filename.includes('Dr. Stone'), true);
 });
+
+test('DownloadService.executeDownload falls back to client download when chrome.downloads is unavailable (iOS Safari mode)', async () => {
+  setupChromeMock();
+  const originalDownloads = chrome.downloads;
+  delete chrome.downloads; // Simulate iOS Safari where chrome.downloads API does not exist
+
+  try {
+    const storage = new StorageService();
+    const headerRule = new HeaderRuleService();
+    const downloadService = new DownloadService(headerRule, storage);
+
+    const result = await downloadService.executeDownload({
+      url: 'https://cdn.example.com/mobile-video.mp4',
+      title: 'iPhone Safari Video',
+      format: 'MP4',
+      pageUrl: 'https://example.com/watch'
+    });
+
+    assert.equal(result.success, true);
+    assert.equal(result.requiresClientDownload, true);
+    assert.equal(result.url, 'https://cdn.example.com/mobile-video.mp4');
+    assert.match(result.filename, /\.mp4$/);
+    assert.equal(result.filename.includes('iPhone Safari Video'), true);
+  } finally {
+    chrome.downloads = originalDownloads;
+  }
+});
